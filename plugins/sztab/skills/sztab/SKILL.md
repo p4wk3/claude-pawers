@@ -33,7 +33,8 @@ Co zrobić z kontekstem, gdy kończy się faza pracy — pierwsze „tak” wygr
 
 Handoff proponujesz **jednym zdaniem**, nigdy nie uruchamiasz bez prośby: gdy właściciel przyjął plan
 (planowanie się kończy, zaczyna implementacja), po pushu zamykającym zadanie i gdy kontekst przekroczy
-ok. 150 tys. tokenów.
+ok. 150 tys. tokenów. Sam handoff kończy się pytaniem „podsesja czy nowa sesja?” i krótkim promptem
+startowym w bloku kodu, ze ścieżką do notatki (skill `sztab:handoff`).
 
 Podsesja:
 - Zadanie poboczne idzie do subagenta w tle (sonnet; haiku do samego szukania) z krótkim zleceniem.

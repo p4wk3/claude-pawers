@@ -195,6 +195,10 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.18.0** — `/sztab:handoff` zapisuje notatkę i pyta: podsesja (praca obok, ta sesja zostaje przy
+  temacie i dostaje raport) czy nowa sesja (właściciel otwiera ją sam). Zawsze daje krótki prompt
+  startowy w bloku kodu, ze ścieżką do notatki. Niczego nie uruchamia przed odpowiedzią.
+
 - **0.17.0** — integracja z cq (wspólna wiedza agentów), gdy plugin `cq` jest w sesji: orkiestrator
   robi jedno `query` przy planowaniu zadania i wpisuje trafne wskazówki do zlecenia (`known-pitfalls:`),
   zanim puści badacza. `confirm`/`flag` od razu, bez pytania. Rzemieślnik, badacz i tester zgłaszają

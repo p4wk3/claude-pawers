@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Przekazanie pracy do nowej sesji — zapisuje krótką notatkę (cel, stan, powody decyzji, odnośniki, następny krok) i startuje świeżą sesję. Uruchamiana komendą /sztab:handoff; sam wywołaj ją dopiero po zgodzie właściciela.
+description: Przekazanie pracy do nowej sesji — zapisuje krótką notatkę (cel, stan, powody decyzji, odnośniki, następny krok) i pyta, czy dalej pracuje podsesja, czy nowa sesja; daje gotowy prompt startowy. Uruchamiana komendą /sztab:handoff; sam wywołaj ją dopiero po zgodzie właściciela.
 argument-hint: "Do czego posłuży następna sesja?"
 ---
 
@@ -28,12 +28,31 @@ Bez sekretów i danych osobowych.
 
 Dopisz `.claude/handoff/`, jeśli brakuje — notatki są w drodze, nie są historią.
 
-## 3. Nowa sesja
+## 3. Pytanie i prompt startowy
 
-- W aplikacji desktopowej Claude: `mcp__ccd_session__start_session` (jeśli narzędzie jest odroczone,
-  wczytaj je przez ToolSearch), z `initiation: "user_asked"`, `context: "fresh"`, tytułem i promptem, który
-  mówi tylko: przeczytaj ten plik i kontynuuj. Nigdy nie wklejaj notatki do promptu.
-- Poza aplikacją desktopową powiedz właścicielowi: wpisz `/clear`, a potem „przeczytaj
-  `.claude/handoff/<plik>` i kontynuuj”.
+Zakończ odpowiedź tak:
 
-Po starcie jednym zdaniem powiedz, że tę sesję można zamknąć albo zarchiwizować.
+1. Jedno zdanie, gdzie leży notatka.
+2. Pytanie: **„Uruchamiamy w podsesji czy w nowej sesji?”** (w aplikacji desktopowej przez `wrap_up`
+   z dwoma przyciskami: „Podsesja” i „Nowa sesja”).
+   - **Podsesja** — praca idzie obok, ta sesja zostaje przy temacie i dostaje raport, gdy podsesja skończy.
+   - **Nowa sesja** — ta sesja się kończy, właściciel otwiera nową (albo `/clear` tutaj) i wkleja prompt.
+3. Prompt startowy w bloku kodu — krótki, po polsku, ze ścieżką do notatki, gotowy do wklejenia:
+
+   ```
+   Przeczytaj .claude/handoff/2026-12-01-ekran-zadan.md i kontynuuj od „Następny krok”.
+   ```
+
+   Ścieżka względna od katalogu repo; gdy nowa sesja może wystartować gdzie indziej — pełna ścieżka.
+   Nigdy nie wklejaj treści notatki do promptu.
+
+Nic nie uruchamiasz, zanim właściciel nie odpowie.
+
+## 4. Po odpowiedzi
+
+- **Podsesja:** w aplikacji desktopowej `mcp__ccd_session__start_session` (jeśli narzędzie jest odroczone,
+  wczytaj je przez ToolSearch) z `initiation: "user_asked"`, `context: "fresh"`, krótkim tytułem i
+  **tym samym promptem** co w bloku kodu. Poza aplikacją: subagent w tle (sonnet) z tym promptem jako
+  zleceniem. Ta sesja zostaje przy temacie.
+- **Nowa sesja:** nic nie uruchamiasz. Powiedz jednym zdaniem: otwórz nową sesję (albo `/clear` tutaj)
+  i wklej prompt z bloku; tę sesję można potem zamknąć albo zarchiwizować.
