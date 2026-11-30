@@ -32,7 +32,7 @@ export function tekstPrzypomnienia(usd: number, kurs: number, skl: { we: number;
   const czesci = [`Sesja: $${usd.toFixed(2)} ≈ ${pln} zł`]
   if (suma > 0) czesci.push(`zapis ${proc(skl.zapis)}`, `odczyt ${proc(skl.odczyt)}`, `wyjście ${proc(skl.wy)} (pętla główna)`)
   if (ctx !== undefined) czesci.push(`kontekst ${Math.round(ctx / 1000)} tys. tokenów`)
-  return `${czesci.join(' · ')}.${nowaSesja ? ' Zacznij nową sesję (/clear) albo /handoff.' : ''}`
+  return `${czesci.join(' · ')}.${nowaSesja ? ' Zacznij nową sesję (/clear) albo /sztab:handoff.' : ''}`
 }
 
 // Nigdy nie rzuca: błąd przypomnienia nie może zablokować ani cofnąć polecenia gita.

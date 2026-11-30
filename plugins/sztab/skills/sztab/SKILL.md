@@ -20,6 +20,33 @@ Szczegóły projektu — tracker, gałęzie, konwencje, komendy sprawdzające, k
 w `CLAUDE.md` projektu (i w jego ewentualnym skillu-dodatku do Sztabu). Ten skill daje tylko sposób
 pracy; gdy projekt mówi inaczej, projekt wygrywa.
 
+## 0. Granice faz: nowa sesja, handoff, podsesja
+
+Co zrobić z kontekstem, gdy kończy się faza pracy — pierwsze „tak” wygrywa:
+
+1. **Kontynuuj tutaj** — następny krok potrzebuje tego kontekstu, a ma on poniżej ok. 150 tys. tokenów.
+2. **`/clear`** — kontekst jest do wyrzucenia.
+3. **`/sztab:handoff`** — coś musi trafić do świeżej sesji (stan, powody decyzji, odnośniki).
+4. **Podsesja** — zadanie poboczne, a właściciel dalej rozmawia tu o temacie.
+5. **`/compact` z instrukcją** — tylko przy ciepłym cache (ostatnie zapytanie przed mniej niż 5 min);
+   zimny compact przetwarza wszystko od nowa.
+
+Handoff proponujesz **jednym zdaniem**, nigdy nie uruchamiasz bez prośby: gdy właściciel przyjął plan
+(planowanie się kończy, zaczyna implementacja), po pushu zamykającym zadanie i gdy kontekst przekroczy
+ok. 150 tys. tokenów.
+
+Podsesja:
+- Zadanie poboczne idzie do subagenta w tle (sonnet; haiku do samego szukania) z krótkim zleceniem.
+  Wynik wraca jako krótki raport, a sesja główna zostaje przy temacie (np. projektowaniu).
+- Fork (kopia całej rozmowy) tylko gdy rozmowa jest krótka, a ostatnie zapytanie przed chwilą. Inaczej
+  świeży agent ze zleceniem — długi fork płaci pełny zapis cache.
+- Większe zadanie poboczne, które kończy się własną gałęzią i PR-em: osobna sesja desktopowa
+  (`start_session`), nie subagent.
+- Subagent tylko gdy oszczędza więcej, niż kosztuje jego start (ok. 30 tys. tokenów zapisu cache);
+  jeden znany plik czytasz sam.
+
+Nie zmieniaj modelu ani poziomu wysiłku w trakcie sesji i nie przełączaj konektorów — to kasuje cache.
+
 ## 1. Zadanie
 
 Każda praca ma zadanie w trackerze projektu (Linear, GitHub Issues, Jira — patrz `CLAUDE.md`).

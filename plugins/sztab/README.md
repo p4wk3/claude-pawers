@@ -18,6 +18,8 @@ w panelu.
   zadania, porządek w repo i propozycja pierwszego zadania. Na jednym ekranie telefonu.
 - **`/podsumowanie`** — na koniec sesji: co zrobione (z kosztem na zadanie), co zostało, propozycje
   nowych zadań i przypomnienie w kalendarzu na jutro. Niczego nie tworzy bez twojego „tak”.
+- **`/sztab:handoff`** — przekazanie pracy do świeżej sesji: notatka w `.claude/handoff/` (z powodami
+  decyzji i odnośnikami) i start nowej sesji. Model proponuje ją tylko jednym zdaniem.
 - **Zasady rozmowy** — sekcja w prompcie systemowym głównej sesji (nie subagentów): odpowiedzi w twoim
   języku, prostymi słowami, na jeden ekran telefonu, z `tl;dr` na końcu; raporty agentów przetłumaczone,
   pytania tylko o decyzje produktowe. Wyłączasz je w repo plikiem `.claude/sztab.json`:
@@ -191,6 +193,11 @@ claude plugin test .
 ```
 
 ## Zmiany
+
+- **0.14.0** — nowy skill `/sztab:handoff`: zapisuje krótką notatkę przekazania w `.claude/handoff/`
+  (cel, stan, powody decyzji, odnośniki, następny krok) i startuje świeżą sesję. Skill `sztab` ma sekcję
+  „Granice faz” (kiedy `/clear`, handoff, podsesja albo `/compact`). Toast podpowiada teraz
+  `/sztab:handoff`, a `/pawers-setup` dopisuje `.claude/handoff/` do `.gitignore`.
 
 - **0.13.0** — log kosztu rozbity na składniki (`v: 2`: `tokWe` to zwykłe wejście, osobno `tokZapis`
   i `tokOdczyt`, do tego `ctx`, `agenci`, `agenciUsd` i `zaplanowana`; stare wpisy czyta `szacuj.mjs`

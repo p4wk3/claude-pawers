@@ -116,7 +116,7 @@ test('łańcuch cd && add && commit && push to push, a commit w nim domyka podpo
   await $.session.start(START)
   await bash($, 'cd x && git add . && git commit -m y && git push origin dev')
   expect(toasty.length).toBe(1)
-  expect(toasty[0]?.text).toContain('/handoff')
+  expect(toasty[0]?.text).toContain('/sztab:handoff')
 })
 
 test('polecenie subagenta: bez toastu', async ($, on) => {
