@@ -1,6 +1,6 @@
 ---
 name: recenzent
-description: Review of a change, plan or text — looks for bugs, contradictions with project decisions and gaps. Use before a commit, release or publication. Does not edit files.
+description: Optional code review of a diff — looks for bugs, contradictions with project decisions and gaps. Expensive in tokens; use only when the owner agreed, before pushing a PR with code or a change that goes to an app's production. Never for notes, drafts, documentation or plans. Does not edit files.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---

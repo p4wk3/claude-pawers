@@ -41,7 +41,8 @@ w panelu.
   tokenami i podglądem wyniku. Do tego zapełnienie okna kontekstu i koszt sesji oraz zadania w toku.
   Działa w terminalu i w aplikacji desktopowej.
 - **Sekcja Repo i bramka** — w panelu gałąź, zmiany, ostatnie commity z oceną recenzenta i PR z CI.
-  Merge/push do `main` i wdrożenia czekają na przegląd albo zgodę właściciela.
+  Wdrożenia czekają na zgodę właściciela. Recenzent jest opcjonalny (dużo kosztuje): orkiestrator
+  proponuje go tylko przed PR-em z kodem albo zmianą idącą na produkcję, nigdy do notatek i szkiców.
 
 ## Wymagania
 
@@ -131,7 +132,7 @@ bez niej ○ nieprzejrzany. Werdykty zostają w magazynie wtyczki (`$.store`, po
 pod kluczem repozytorium (jego głównego katalogu, wspólnego dla worktree), więc przeżywają sesję.
 
 Jeśli projekt ma własnego recenzenta, jego odpowiedź też musi kończyć się linią
-`verdict: ok|changes|reject sha: <sha>` — inaczej do przeglądu przed merge'em użyj `sztab:recenzent`.
+`verdict: ok|changes|reject sha: <sha>`, żeby panel ją pokazał.
 
 ### Bramka
 
@@ -144,8 +145,9 @@ push/merge); poza nim odmawia i każe uruchomić push/merge osobnym poleceniem.
 
 Polecenia Bash i PowerShell, także subagentów:
 
-- **Merge/push do `main`/`master`** (tylko te gałęzie; push i merge do `development` czy innych
-  gałęzi przechodzą) — `git push` na `main` (`origin main`, `feature:main`, `HEAD:main`, zwykły
+- **Merge/push do `main`/`master`** — tylko w repo, które włączyło bramkę przeglądu
+  (`.claude/sztab.json`: `{ "bramka": { "main": true } }`; domyślnie wyłączona). Push i merge do `development` czy innych
+  gałęzi przechodzą zawsze. `git push` na `main` (`origin main`, `feature:main`, `HEAD:main`, zwykły
   `git push` na gałęzi `main`), `git merge` na `main` i `gh pr merge` PR-a z bazą `main` przechodzą
   tylko wtedy, gdy commit, który tam trafia, ma werdykt `ok`: źródło refspecu przy pushu, scalany ref
   przy `git merge`, głowa PR-a przy `gh pr merge`. Bramka uwzględnia `cd <katalog> &&` i `git -C`;
@@ -165,8 +167,9 @@ rozwiązywane w jego katalogu z `cwd` wywołania Agent, a bez niego w katalogu s
 liczy się tylko w poleceniu, w którym stoi. Zgoda z promptu działa na jedno
 polecenie. Push na inne gałęzie i zakładanie PR-ów nie są blokowane.
 
-Repo, w którym commitujesz prosto na `main` (bez gałęzi i PR-ów), wyłącza bramkę przeglądu plikiem
-`.claude/sztab.json`: `{ "bramka": { "main": false } }`. Bramka wdrożeń działa dalej.
+Bramka przeglądu przed `main` jest domyślnie wyłączona. Repo, które chce, żeby każdy merge do `main`
+czekał na recenzenta, włącza ją plikiem `.claude/sztab.json`: `{ "bramka": { "main": true } }`.
+Bramka wdrożeń działa zawsze.
 
 ### Log i aktualizacja
 
@@ -188,6 +191,11 @@ claude plugin test .
 ```
 
 ## Zmiany
+
+- **0.12.0** — recenzent opcjonalny: bramka przeglądu przed `main` domyślnie wyłączona (włącza ją
+  `{ "bramka": { "main": true } }`), skill nie każe już odpalać recenzenta przy każdej zmianie ani
+  Opusa „przy ryzyku”. Orkiestrator przegląda diff sam, a recenzenta proponuje tylko przed PR-em
+  z kodem albo zmianą idącą na produkcję, za zgodą właściciela. Nigdy do notatek, szkiców i dokumentacji.
 
 - **0.11.0** — globalny, międzyprojektowy log promptów (`~/.claude/pawers/`) z kosztem, tokenami
   i liczbami z diffu; skrypt `szacuj.mjs`; skill szacuje pracę w tokenach i USD zamiast w czasie;

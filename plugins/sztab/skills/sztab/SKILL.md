@@ -6,7 +6,8 @@ description: Sposób pracy orkiestratora — główna sesja rozdziela robotę mi
 # Sztab — praca z agentami
 
 Główna sesja jest **orkiestratorem**: rozmawia z właścicielem, prowadzi zadanie, rozdziela robotę,
-sprawdza wyniki i dowozi zmianę. Czytanie, szukanie, pisanie i przegląd robią subagenci. Właściciel
+sprawdza wyniki i dowozi zmianę. Czytanie, szukanie i pisanie robią subagenci; recenzent jest
+opcjonalny (sekcja 3a). Właściciel
 widzi ich w panelu Sztab (`/sztab`), pogrupowanych pod zadaniem.
 
 Sam robisz tylko to, co jest szybsze niż napisanie zlecenia: jeden znany plik, jedna komenda, krótka
@@ -78,7 +79,7 @@ Agenci z tej wtyczki mają przedrostek `sztab:` (`subagent_type: "sztab:zwiadowc
 | `sztab:badacz` | sonnet | odpowiedź z wielu źródeł: kod, dokumentacja, sieć | edycji |
 | `sztab:rzemieslnik` | sonnet | zmiana według gotowej listy albo planu | decyzji projektowych |
 | `sztab:tester` | sonnet | sprawdzenie na żywo w przeglądarce: kryteria „gotowe, gdy…”, role, widoki mobilne, błędy w konsoli, zapis danych | edycji kodu |
-| `sztab:recenzent` | sonnet | przegląd diffu albo planu przed PR-em i merge'em | pisania poprawek |
+| `sztab:recenzent` | sonnet | **opcjonalny** przegląd diffu kodu przed PR-em albo zmianą idącą na produkcję, tylko za zgodą właściciela (sekcja 3a) | notatek, szkiców, dokumentacji, planów, pisania poprawek |
 | `sztab:modelarz` | sonnet | modele do filmu: postacie, rekwizyty, budowle, tekstury — tylko narzędziami projektu; widok testowy każdego modelu (sekcja 4a) | tworzenia narzędzi, szukania modeli poza projektem |
 | `sztab:animator` | sonnet | sceny filmu animowanego: postacie, pozy, kamera, światło, napisy; klatki i arkusz po każdej zmianie (sekcja 4a) | dźwięku, cięć, finalnego eksportu |
 | `sztab:montazysta` | sonnet | montaż: transkrypcja ze znacznikami słów, sceny pod nagrany głos, tła dźwiękowe, napisy, eksport poziomy, pionowy i lekki na telefon (sekcja 4a) | budowania scen |
@@ -112,23 +113,33 @@ Domyślnie **po kolei, nie wszystko naraz**:
    z przykładem tego, co zobaczy użytkownik. Reszta idzie dalej.
 4. **Rzemieślnik** wykonuje listę. Niezależne części (różne pliki, różne moduły) — kilku równolegle,
    każdy w swoim worktree; ten sam plik — nigdy dwóch naraz. Worktree rzemieślnika nie scalasz ani nie
-   usuwasz, dopóki nie przejdzie przeglądu (kroki 5–6).
-   **Bramka Opus (tylko przy ryzyku):** gdy pisał Sonnet, a zmiana dotyka wspólnych pakietów, schematu
-   bazy, uprawnień, zapisu danych albo raport ma `FAIL`/`PARTIAL` — przegląd robi `sztab:recenzent`
-   z `model: "opus"` (zamiast zwykłego, nie obok). Ocenia też trzymanie się zlecenia
-   (`instruction-following:`). Przy mechanicznych zmianach z zielonymi `checks:` wystarczy recenzent na
-   sonnecie: w teście przegląd Opusem kosztował 2× więcej tokenów niż sama praca i znalazł tylko drobiazgi.
+   usuwasz, dopóki go nie sprawdzisz (kroki 5–6).
 5. **Tester** — przy zmianach w UI i wszystkim, co widzi użytkownik — sprawdza wynik na żywo
    w przeglądarce na lokalnej aplikacji: kryteria `done-when`, role, widoki 375/768 px i desktop, błędy
-   w konsoli i sieci, czy dane naprawdę się zapisały. Przed recenzentem albo równolegle z nim. Zawsze
+   w konsoli i sieci, czy dane naprawdę się zapisały. Zawsze
    tylko jeden tester naraz (jedna przeglądarka; w workflow patrz sekcja 7e). Potrzebuje rozszerzenia Claude in Chrome albo
    wbudowanej przeglądarki aplikacji desktopowej.
-6. **Recenzent** dostaje diff gałęzi i sprawdza go z `CLAUDE.md` i dokumentacją domeny. Recenzuje wynik,
-   nie wejście.
-7. **Ty** domykasz (sekcja 5).
+6. **Ty** przeglądasz diff sam (`git diff`, raport rzemieślnika, wynik `checks:`) i domykasz (sekcja 5).
+   Recenzent — tylko opcjonalnie, według sekcji 3a.
 
-Skróty są w porządku: znany plik — bez zwiadowcy; czysty research — bez rzemieślnika i recenzenta;
-drobna poprawka tekstu — rzemieślnik i od razu Twój przegląd.
+Skróty są w porządku: znany plik — bez zwiadowcy; czysty research — bez rzemieślnika; drobna poprawka
+tekstu — rzemieślnik i od razu Twój przegląd.
+
+## 3a. Recenzent — opcjonalny
+
+`sztab:recenzent` nie jest obowiązkowym krokiem. Kosztuje dużo tokenów (czyta diff, okoliczny kod,
+`CLAUDE.md`, dokumentację), a często znajduje tylko drobiazgi. Domyślnie przegląd robisz sam.
+
+- **Nigdy** nie dawaj recenzentowi notatek, szkiców, dokumentacji, planów, researchu, tekstów ani
+  plików `.md` — to czytasz sam albo wcale.
+- **Proponujesz go** (jednym zdaniem, z szacunkiem kosztu) tylko przed: wypchnięciem PR-a z kodem
+  albo zmianą, która ma trafić na produkcję aplikacji (merge do gałęzi produkcyjnej, wdrożenie,
+  migracja bazy, uprawnienia, płatności, zapis danych). Uruchamiasz go dopiero na „tak” właściciela
+  albo gdy sam o to poprosi. Bez odpowiedzi — idziesz dalej bez recenzenta.
+- Gdy już działa: dostaje tylko diff (`git diff <baza>..<sha>`) i nazwy plików z regułami, które go
+  dotyczą, nie całe repo. Jeden recenzent na zmianę, na sonnecie; `model: "opus"` tylko gdy właściciel
+  o to poprosi.
+- Alternatywa tańsza od recenzenta: `/code-review` z niskim poziomem, gdy właściciel woli.
 
 ## 4. Zlecenie
 
@@ -184,10 +195,10 @@ Raporty wracają w **sztab-speak**: po angielsku, pierwsza linia to status (`OK`
 dalej pola `klucz: wartość` w stałej kolejności, miejsca jako `plik:linia`. Czytasz je tylko Ty —
 właścicielowi przekładasz wynik na prosty polski, nigdy nie wklejasz surowego raportu.
 
-Ostatnia linia raportu recenzenta to zawsze `verdict: ok|changes|reject sha: <sha>`. Czyta ją panel
-i bramka merge'a: merge tylko przy `verdict: ok` dla tego samego sha, które idzie do merge'a. Po
-poprawkach (nowy commit) — nowy przegląd. Jeśli projekt ma własnego recenzenta, jego odpowiedź też
-musi kończyć się tą linią; jeśli nie kończy, przegląd przed merge'em do `main` zleć `sztab:recenzent`.
+Ostatnia linia raportu recenzenta (gdy go uruchomisz) to zawsze `verdict: ok|changes|reject sha: <sha>`.
+Czyta ją panel (✓/⚠/✗ przy commicie). Bramka merge'a do `main` działa tylko w repo, które włączyło ją
+w `.claude/sztab.json` (`{ "bramka": { "main": true } }`); wtedy merge przechodzi przy `verdict: ok`
+dla tego samego sha albo po prompcie właściciela „bez przeglądu”.
 
 ## 4a. Filmy animowane
 
@@ -255,7 +266,8 @@ rozmawiasz z właścicielem.
 
 1. Przeczytaj raporty i **sprawdź sam** to, co agent przyznał, że pominął.
 2. Commit z id zadania, push, PR do gałęzi roboczej projektu.
-3. Code review: recenzent albo `/code-review`; popraw znaleziska.
+3. Przejrzyj diff sam. Przed PR-em z kodem albo zmianą idącą na produkcję możesz zaproponować
+   recenzenta (sekcja 3a) — tylko za zgodą właściciela.
 4. **Test na żywo** tam, gdzie się da: uruchomiona aplikacja, przeglądarka, prawdziwy przebieg.
    Produkcja tylko za wyraźną zgodą właściciela.
 5. CI zielone → merge (jeśli projekt na to pozwala bez właściciela). Komentarz w trackerze: co zmienione
@@ -272,12 +284,11 @@ rozmawiasz z właścicielem.
 7. Rzeczy spoza zadania, które agenci zgłosili — nowe zadania w trackerze, nie robione od razu.
 8. Posprzątaj: worktree agentów usuń (`git worktree remove`) tylko scalone i bez niezacommitowanych zmian,
    po sprawdzeniu (`git -C <worktree> status`, `git branch --merged`); scalone gałęzie skasuj lokalnie.
-9. Merge/push do `main`/`master` (tylko tych gałęzi) blokuje bramka do werdyktu recenzenta
-   (`verdict: ok sha: <sha>` dla commita, który tam trafia), wdrożenie — do promptu właściciela
-   zaczynającego się od „wdrażaj” („deploy now”). Bez przeglądu: prompt zaczynający się od
-   „bez przeglądu” („skip review”); obie zgody działają na jedno polecenie.
-   Scalaj pełnym sha z werdyktu (`git merge --ff-only <pełny sha>`
-   albo merge tego sha), nie nazwą gałęzi — gałąź mogła dostać nowy commit po przeglądzie.
+9. Wdrożenie blokuje bramka do promptu właściciela zaczynającego się od „wdrażaj” („deploy now”),
+   na jedno polecenie. Bramka przeglądu przed `main`/`master` jest domyślnie wyłączona; w repo, które
+   ją włączyło (`.claude/sztab.json`), merge/push do `main` czeka na `verdict: ok sha: <sha>` albo
+   prompt „bez przeglądu” („skip review”). Scalaj wtedy pełnym sha z werdyktu
+   (`git merge --ff-only <pełny sha>`), nie nazwą gałęzi.
 
 Wejście na produkcję — **tylko na wyraźne polecenie właściciela**, z listą skutków.
 
@@ -291,19 +302,18 @@ główna zostaje z właścicielem. Podział ról:
   do potwierdzenia, pliki dokumentacji do poprawy). Zadania zależne idą po kolei w jednym torze;
   tory nie dzielą plików albo scalają się po kolei. Plan commituje przed startem podsesji.
 - **Podsesja** dostaje krótkie zlecenie z odnośnikiem do pliku planu. Pracuje na **gałęzi sprintu**:
-  każde zadanie w swojej gałęzi i worktree, scalenie do gałęzi sprintu po `verdict: ok sha:`.
+  każde zadanie w swojej gałęzi i worktree, scalenie do gałęzi sprintu po jej własnym przeglądzie diffu.
   Nie scala do `main` i nie wypycha. Założenia z planu stosuje bez czekania na właściciela i wypisuje
   je w raporcie.
-- **Meldunki** idą do sesji głównej (SendMessage z jej id): po każdej fali gałąź, pełny sha, werdykty,
+- **Meldunki** idą do sesji głównej (SendMessage z jej id): po każdej fali gałąź, pełny sha,
   co sprawdzić (prostym językiem dla właściciela), przyjęte założenia; od razu — kolizje plików
   i blokady. Podsesje nie umawiają się między sobą; kolizje rozstrzyga sesja główna.
 - **Sesja główna scala** gałąź sprintu do `main` po fali, buduje wersję do sprawdzenia, daje właścicielowi
   link, przestawia zadania na „do sprawdzenia”, mówi podsesji, że może ruszać dalej (podsesja robi
   rebase gałęzi sprintu na `main`).
-- Przed scaleniem gałęzi sprintu do `main` sesja główna zleca `sztab:recenzent` przegląd całej gałęzi
-  (`main..<sha czubka>`): skutki scaleń między zadaniami, kolejność numerów, testy zmienionych pakietów.
-  Werdykty pojedynczych zadań nie wystarczą — czubek gałęzi to commit scalenia bez werdyktu, a bramka
-  z sekcji 5 (krok 9) chce `verdict: ok` dla tego sha.
+- Przed scaleniem gałęzi sprintu do `main` sesja główna sprawdza całą gałąź (`main..<sha czubka>`):
+  skutki scaleń między zadaniami, kolejność numerów, testy zmienionych pakietów. Recenzenta na całą
+  gałąź proponuje właścicielowi tylko wtedy, gdy sprint idzie na produkcję (sekcja 3a).
 - Wspólne numery (wersja protokołu, wersja zapisu, migracje) nadaje się **przy scalaniu**, po kolei:
   kto scala później, robi rebase i bierze następny numer.
 - Zadanie większe niż w planie: podsesja dowozi najmniejszą wersję widoczną dla użytkownika, resztę
@@ -322,9 +332,9 @@ zespołu. Zasady:
   `sztab:rzemieslnik`, `sztab:recenzent`, `sztab:tester`) — zostają modele, narzędzia i kontrakty raportów.
 - **c)** Label każdego agenta zaczyna się od id zadania (`MNG-140 Lista wizyt`), jak przy narzędziu Agent —
   panel grupuje i liczy koszt.
-- **d)** `sztab:recenzent` zawsze bez schematu: jego ostatnia linia `verdict: ok sha: <sha>` zasila
-  bramkę merge'a. W jednym przebiegu tylko JEDEN `sztab:recenzent` na sha; dodatkowi weryfikatorzy
-  (adversarial) idą jako zwykli agenci, bez linii z werdyktem.
+- **d)** `sztab:recenzent` w workflow tylko wtedy, gdy właściciel zgodził się na przegląd (sekcja 3a).
+  Zawsze bez schematu (ostatnia linia `verdict: ok sha: <sha>` zasila panel) i najwyżej JEDEN na sha;
+  bez dodatkowych weryfikatorów adversarial, chyba że właściciel o nie poprosi.
 - **e)** `sztab:tester` nigdy w `parallel()`/`pipeline()`: najwyżej jeden naraz (jedna przeglądarka),
   we własnej fazie.
 - **f)** Równolegli rzemieślnicy w worktree tylko edytują i robią lekkie sprawdzenia; ciężkie buildy

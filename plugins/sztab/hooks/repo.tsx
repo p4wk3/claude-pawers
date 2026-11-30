@@ -10,16 +10,16 @@ const repo = atom({ plugin: 'sztab', key: 'repo' } as const, null)
 const przeglady = atom({ plugin: 'sztab', key: 'przeglady' } as const, {})
 const zgoda = atom({ plugin: 'sztab', key: 'zgoda' } as const, { bezPrzegladu: false, wdrazaj: false })
 const agentCwd = atom({ plugin: 'sztab', key: 'agentCwd' } as const, {})
-// Bramka przeglądu przed main; repo, które commituje prosto na main, wyłącza ją w .claude/sztab.json:
-// { "bramka": { "main": false } }. Bramka wdrożeń działa zawsze.
-const bramkaMain = atom({ plugin: 'sztab', key: 'bramkaMain' } as const, true)
+// Bramka przeglądu przed main jest opcjonalna (recenzent kosztuje dużo tokenów): repo, które jej chce,
+// włącza ją w .claude/sztab.json: { "bramka": { "main": true } }. Bramka wdrożeń działa zawsze.
+const bramkaMain = atom({ plugin: 'sztab', key: 'bramkaMain' } as const, false)
 
 async function loadBramka($: EngineInterface): Promise<boolean> {
   try {
     const cfg = JSON.parse(await $.fs.read('.claude/sztab.json')) as { bramka?: { main?: boolean } }
-    return cfg.bramka?.main !== false
+    return cfg.bramka?.main === true
   } catch {
-    return true
+    return false
   }
 }
 // Ten sam klucz co w register.tsx: typ agenta po id.

@@ -43,8 +43,10 @@ function git(argv: readonly string[], init?: Init): Run {
   return { exitCode: 1, stdout: '' }
 }
 
+// Bramka przeglądu przed main jest opcjonalna; testy bramki ją włączają.
+const GATE_ON = { '.claude/sztab.json': JSON.stringify({ bramka: { main: true } }) }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function setup(on: any, run: (argv: readonly string[], init?: Init) => Run = git, store: Record<string, unknown> = {}, files: Record<string, string> = {}) {
+function setup(on: any, run: (argv: readonly string[], init?: Init) => Run = git, store: Record<string, unknown> = {}, files: Record<string, string> = GATE_ON) {
   on('session.repo', () => ({ value: { root: '/repo', origin: null } }) as never)
   on('store.get', ($: unknown, e: { key: string }) => ({ value: store[e.key] }) as never)
   on('store.set', ($: unknown, e: { key: string; value: unknown }) => {
@@ -370,7 +372,7 @@ test('gałąź nieczytelna albo odłączony HEAD: push blokowany', async ($, on)
 test('werdykty: trwale w magazynie wtyczki, plik w repo pomijany', async ($, on) => {
   // Podrzucony plik w repo z werdyktem ok dla HEAD nic nie daje.
   const forged = JSON.stringify({ [HEAD]: 'ok', [PR_HEAD]: 'ok' })
-  await started($, on, git, { 'przeglady:/repo': { [FEAT.slice(0, 8)]: 'ok', zzz: 'ok', [PR_HEAD]: 'maybe' } }, { '.claude/sztab-przeglady.json': forged })
+  await started($, on, git, { 'przeglady:/repo': { [FEAT.slice(0, 8)]: 'ok', zzz: 'ok', [PR_HEAD]: 'maybe' } }, { ...GATE_ON, '.claude/sztab-przeglady.json': forged })
   expect(await gated($, 'git push origin HEAD:main')).toBe(true)
   expect(await gated($, 'gh pr merge 12')).toBe(true)
   // Werdykt z poprzedniej sesji (magazyn) działa.
@@ -418,6 +420,14 @@ test('wdrożenie po sudo/env/nice/timeout z flagami', async ($, on) => {
     expect(await gated($, command)).toBe(true)
   }
   expect(await gated($, 'sudo -u root cat deploy.log')).toBe(false)
+})
+
+test('bez .claude/sztab.json bramka przeglądu wyłączona, wdrożenie nadal czeka na zgodę', async ($, on) => {
+  await started($, on, git, {}, {})
+  expect(await gated($, 'git push')).toBe(false)
+  expect(await gated($, 'git push origin HEAD:main')).toBe(false)
+  expect(await gated($, 'gh pr merge 12')).toBe(false)
+  expect(await gated($, './scripts/wdroz-mnghub sha-1234567')).toBe(true)
 })
 
 test('.claude/sztab.json bramka.main=false: push na main przechodzi, wdrożenie nadal czeka na zgodę', async ($, on) => {
