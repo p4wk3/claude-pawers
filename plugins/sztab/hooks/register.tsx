@@ -5,7 +5,7 @@ import type { AgentRow, CelSnap, CtxSnap, KosztZadania, ZadaniaSnap, ZadanieMvp 
 import { avatarFor, bounce } from '../avatary/iso'
 import { OPISY, komendy } from './komendy'
 import { costOf } from './cennik'
-import { kosztAgenta, logTurnComplete, policzAgenta, registerLog } from './log'
+import { ctxPetli, infoSesji, kosztAgenta, logAgentTurn, logTurnComplete, podpisSesji, policzAgenta, registerLog } from './log'
 import { registerRepo, repoDesktop, repoTerminal } from './repo'
 import { ustawienia } from './przypomnienie'
 
@@ -236,11 +236,13 @@ async function checkStalls($: EngineInterface): Promise<void> {
   const ids = new Set(hit.map(r => r.id))
   await update($, agents, rows => rows.map(r => (ids.has(r.id) ? { ...r, stallAlerted: true } : r)))
   if (!(await ustawienia($)).wlaczone) return
+  // Toast widać w całej aplikacji, więc mówi, której sesji dotyczy.
+  const podpis = podpisSesji(await infoSesji($))
   for (const r of hit) {
     const who = avatarFor(r.type).label.replace(/ \(.*\)$/, '')
     const min = Math.floor(stalledFor(r, t) / 60000)
     $.ui.toast(
-      `${who} bez ruchu od ${min} min: ${cut(splitTask(r.description).rest, 60)}. Może czeka na długie polecenie — zajrzyj do panelu /sztab.`,
+      `${podpis ? `Sesja ${podpis}: ` : ''}${who} bez ruchu od ${min} min: ${cut(splitTask(r.description).rest, 60)}. Może czeka na długie polecenie — zajrzyj do panelu /sztab.`,
       { timeoutMs: 20000 },
     )
   }
@@ -503,6 +505,8 @@ export const register: Register = on => {
       const before = (await read($, agents)).find(r => r.id === e.agentId)
       const cost = u ? costOf(u, before?.model ?? '') : 0
       await kosztAgenta($, cost)
+      // Szczyt kontekstu z kroków agenta (podgląd; logAgentTurn zabiera go poniżej).
+      const ck = await ctxPetli($, e.agentId)
       await update($, agents, rows =>
         rows.map(row =>
           row.id === e.agentId
@@ -510,6 +514,7 @@ export const register: Register = on => {
                 ...row,
                 tokens: row.tokens + used,
                 costUsd: (row.costUsd ?? 0) + cost,
+                ctxMax: ck ? Math.max(row.ctxMax ?? 0, ck.ctx) : row.ctxMax,
                 answer: answer ?? row.answer,
                 status: e.reason === 'answer' ? 'completed' : 'failed',
                 endedAt: t,
@@ -525,6 +530,17 @@ export const register: Register = on => {
         if (wToku.length === 1) task = wToku[0]!.id
       }
       if (task && before) void zapiszKoszt($, task, used, cost, t - before.startedAt)
+      if (before) {
+        void logAgentTurn($, e, {
+          opis: splitTask(before.description).rest,
+          typ: before.type,
+          model: before.model,
+          zadanie: task,
+          minuty: (t - before.startedAt) / 60000,
+          status: e.reason === 'answer' ? 'completed' : 'failed',
+          usd: cost,
+        }).catch(() => undefined)
+      }
     } else {
       await refreshCtx($)
       await refreshZadania($)

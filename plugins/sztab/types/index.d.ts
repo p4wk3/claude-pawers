@@ -14,6 +14,8 @@ export type AgentRow = {
   answer?: string
   // Szacunek kosztu w USD z cennika API (subskrypcja płaci inaczej; to miara skali).
   costUsd?: number
+  // Szczyt kontekstu (tokeny) w którymkolwiek kroku agenta, z `turn.step` (hooks/log.ts).
+  ctxMax?: number
   // Czas ostatniej czynności (tool.call); brak = od startu.
   lastActivityAt?: number
   // Toast o postoju już poszedł; kasuje go następna czynność.
@@ -116,6 +118,9 @@ declare module 'claude-code' {
       przyp: { t: number; usd: number; commit: boolean }
       // Koszt pętli głównej w tej sesji (USD) po składnikach, do udziałów w przypomnieniu.
       sesjaSkl: { we: number; zapis: number; odczyt: number; wy: number }
+      // Szczyt kontekstu i liczba kroków (żądań do modelu) od ostatniego odczytu, po id agenta;
+      // klucz '' to pętla główna (hooks/log.ts, hook `turn.step`).
+      logCtxMax: Record<string, { ctx: number; kroki: number }>
       agentCwd: Record<string, string>
       // Id przebiegów workflow, dla których panel już otwarto (ostatnie 20).
       workflowRuns: string[]
@@ -143,6 +148,17 @@ export type WpisLogu = {
   tokWy?: number
   // Rozmiar kontekstu (tokeny) na końcu tury.
   ctx?: number
+  // Id i nazwa sesji (nazwa nadana przez właściciela, inaczej katalog sesji); id zmienia się po /clear.
+  sesja?: string
+  nazwa?: string
+  // Szczyt kontekstu (tokeny) w którymś kroku tej tury i liczba kroków (żądań do modelu).
+  ctxMax?: number
+  kroki?: number
+  // Prompt to powiadomienie systemowe (`<system-reminder>`, `<task-notification>`,
+  // `<cross-session-message>`, `<command-message>`), nie tekst właściciela.
+  powiadomienie?: true
+  // Tura z dużym przyrostem w repo: ponad 50 commitów albo ponad 20000 zmienionych linii.
+  odstep?: true
   // Subagenci zlecani z pętli głównej od poprzedniego wpisu i ich szacunkowy koszt (USD, cennik API).
   agenci?: number
   agenciUsd?: number

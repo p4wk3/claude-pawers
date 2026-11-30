@@ -30,6 +30,8 @@ function setup(on: any, files: Record<string, string> = {}) {
   })
   on('fs.write', () => ({ value: undefined }) as never)
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'b1' }) as never)
+  on('session.id', () => ({ value: 'abcdef123456' }) as never)
+  on('session.cwd', () => ({ value: '/x' }) as never)
   on('turn.complete', ($: unknown, e: { answer: string }) => ({ text: e.answer }))
   return { stan, toasty, tick }
 }
@@ -58,6 +60,7 @@ test('agent bez ruchu 5 min: jeden toast i ostrzeżenie w panelu', async ($, on)
   stan.now = 1000 + 6 * 60 * 1000
   await tick()
   expect(toasty.length).toBe(1)
+  expect(toasty[0]).toContain('Sesja «x» (abcdef): ')
   expect(toasty[0]).toContain('bez ruchu od 6 min')
   expect(toasty[0]).toContain('Przegląd bibliotek')
   await tick()

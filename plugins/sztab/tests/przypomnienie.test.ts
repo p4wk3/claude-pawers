@@ -33,9 +33,16 @@ function setup(on: any, opcje: Opcje = {}) {
   })
   on('fs.write', () => ({ value: undefined }) as never)
   on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }) as never)
-  on('env.get', () => ({ value: undefined }) as never)
+  on('env.get', ($: unknown, e: { name: string }) => ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\u' : undefined }) as never)
   on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: 'r1' }) as never)
   on('session.cwd', () => ({ value: '/x' }) as never)
+  on('session.id', () => ({ value: 'abcdef123456' }) as never)
+  // Pliki sesji (`~/.claude/sessions/<pid>.json`) z mapy `files`, klucze `.claude/sessions/<plik>`.
+  on('fs.list', () => ({
+    value: Object.keys(files)
+      .filter(k => k.startsWith('.claude/sessions/'))
+      .map(k => ({ name: k.split('/').pop(), kind: 'file', size: 1, mtimeMs: 0, isLink: false })),
+  }) as never)
   on('turn.start', ($: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
   on('turn.complete', ($: unknown, e: { answer: string }) => ({ text: e.answer }))
   on('tool.call', () => ({ result: { stdout: 'ok' }, text: 'ok', ...opcje.result }) as never)
@@ -76,7 +83,8 @@ test('push: toast z kosztem i udziałami, bez tekstu dla modelu', async ($, on) 
   const r = await bash($, 'git push origin dev')
   expect(toasty.length).toBe(1)
   const t = toasty[0]!
-  expect(t.text).toContain('Sesja w x: $4.20 ≈ 15,54 zł')
+  // Bez nazwy nadanej przez właściciela: nazwa katalogu sesji i początek id.
+  expect(t.text).toContain('Sesja «x» (abcdef) w x: $4.20 ≈ 15,54 zł')
   // Zapis $5.00, odczyt $0.20, wyjście $2.00: razem $7.20.
   expect(t.text).toContain('zapis 69%')
   expect(t.text).toContain('odczyt 3%')
@@ -85,6 +93,18 @@ test('push: toast z kosztem i udziałami, bez tekstu dla modelu', async ($, on) 
   expect(t.timeoutMs).toBe(20000)
   expect(r.text).toBe('ok')
   expect(r.context).toBeUndefined()
+})
+
+test('push: toast nazywa sesję nazwą nadaną przez właściciela', async ($, on) => {
+  const { toasty } = setup(on, {
+    files: {
+      '.claude/sessions/10.json': JSON.stringify({ pid: 10, sessionId: 'inna', name: 'Cudza' }),
+      '.claude/sessions/11.json': JSON.stringify({ pid: 11, sessionId: 'abcdef123456', name: 'Plan tokenów' }),
+    },
+  })
+  await $.session.start(START)
+  await bash($, 'git push origin dev')
+  expect(toasty[0]?.text).toContain('Sesja «Plan tokenów» (abcdef) w x: $4.20')
 })
 
 test('wynik z błędem: bez toastu', async ($, on) => {

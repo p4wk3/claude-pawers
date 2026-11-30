@@ -26,6 +26,8 @@ const logAgenci = atom({ plugin: 'sztab', key: 'logAgenci' } as const, { liczba:
 const logOrigin = atom({ plugin: 'sztab', key: 'logOrigin' } as const, false)
 // Koszt pętli głównej w sesji po składnikach; czyta je przypomnienie (hooks/przypomnienie.ts).
 const sesjaSkl = atom({ plugin: 'sztab', key: 'sesjaSkl' } as const, { we: 0, zapis: 0, odczyt: 0, wy: 0 })
+// Szczyt kontekstu i liczba kroków (żądań do modelu) po id agenta od ostatniego odczytu; klucz '' to pętla główna.
+const ctxMaxTury = atom({ plugin: 'sztab', key: 'logCtxMax' } as const, {})
 
 export async function policzAgenta($: EngineInterface): Promise<void> {
   await update($, logAgenci, a => ({ ...a, liczba: a.liczba + 1 }))
@@ -118,12 +120,69 @@ async function kontekstSesji($: EngineInterface): Promise<number | undefined> {
   }
 }
 
-async function plikLogu($: EngineInterface, t: number): Promise<string | undefined> {
+async function katalogDomowy($: EngineInterface): Promise<string | undefined> {
   const home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME'))
+  return home ? home.replace(/\\/g, '/') : undefined
+}
+
+// Plik miesiąca z danym przedrostkiem: `log` (tury głównej sesji) albo `agenci` (tury subagentów).
+async function plikLogu($: EngineInterface, t: number, przedrostek = 'log'): Promise<string | undefined> {
+  const home = await katalogDomowy($)
   if (!home) return undefined
   const d = new Date(t)
   const mies = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-  return `${home.replace(/\\/g, '/')}/${KATALOG}/log-${mies}.jsonl`
+  return `${home}/${KATALOG}/${przedrostek}-${mies}.jsonl`
+}
+
+// Id i nazwa bieżącej sesji. Id zmienia się po /clear, więc czytamy go przy każdym wpisie. Nazwę nadaje
+// właściciel (`name` w `~/.claude/sessions/<pid>.json`); bez niej bierzemy katalog sesji. Nigdy nie rzuca.
+export async function infoSesji($: EngineInterface): Promise<{ id: string; nazwa: string }> {
+  const id = await $.session.id().catch(() => '')
+  let nazwa = ''
+  try {
+    const home = await katalogDomowy($)
+    if (home && id) {
+      const dir = `${home}/.claude/sessions`
+      for (const f of await $.fs.list(dir)) {
+        if (f.kind !== 'file' || !f.name.endsWith('.json')) continue
+        try {
+          const j = JSON.parse(await $.fs.read(`${dir}/${f.name}`)) as { sessionId?: unknown; name?: unknown }
+          if (j.sessionId !== id) continue
+          if (typeof j.name === 'string') nazwa = j.name.trim()
+          break
+        } catch {
+          // następny plik
+        }
+      }
+    }
+  } catch {
+    // brak katalogu sesji: nazwa z katalogu roboczego
+  }
+  if (!nazwa) nazwa = nazwaProjektu((await $.session.cwd().catch(() => '')).replace(/\\/g, '/').replace(/\/+$/, ''))
+  return { id, nazwa }
+}
+
+// „«nazwa» (pierwsze 6 znaków id)”: po tym właściciel rozpoznaje sesję w toaście i w logu.
+export function podpisSesji(i: { id: string; nazwa: string }): string {
+  return [i.nazwa ? `«${i.nazwa}»` : '', i.id ? `(${i.id.slice(0, 6)})` : ''].filter(Boolean).join(' ')
+}
+
+// Szczyt kontekstu i kroki jednej pętli od ostatniego odczytu; bez zerowania (do podglądu w panelu).
+export async function ctxPetli($: EngineInterface, klucz: string): Promise<{ ctx: number; kroki: number } | undefined> {
+  return (await read($, ctxMaxTury))[klucz]
+}
+
+// To samo, ale zeruje: następna tura (albo następne wznowienie agenta) liczy szczyt od nowa.
+async function zabierzCtx($: EngineInterface, klucz: string): Promise<{ ctx: number; kroki: number } | undefined> {
+  const dotad = (await read($, ctxMaxTury))[klucz]
+  if (dotad) {
+    await update($, ctxMaxTury, a => {
+      const reszta = { ...a }
+      delete reszta[klucz]
+      return reszta
+    })
+  }
+  return dotad
 }
 
 // Katalog repo (dla worktree `.claude/worktrees/x`: katalog nad wspólnym `.git`) albo katalog sesji.
@@ -175,7 +234,10 @@ export function zadanieTury(ids: string[], zadania: Zadanie[]): Pick<WpisLogu, '
 const SEKRET_RE = /\b(sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[A-Z0-9]{16}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+)/g
 
 async function dopisz($: EngineInterface, wpis: WpisLogu): Promise<void> {
-  const path = await plikLogu($, Date.parse(wpis.t))
+  await dopiszDo($, await plikLogu($, Date.parse(wpis.t)), wpis)
+}
+
+async function dopiszDo($: EngineInterface, path: string | undefined, wpis: object): Promise<void> {
   if (!path) return
   let dotad = ''
   try {
@@ -210,11 +272,34 @@ export const registerLog: Register = on => {
     await zapamietajOrigin($, e.origin.kind)
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  // Kontekst w kroku = wszystko, co poszło do modelu w jednym żądaniu (wejście + cache). Zapisujemy szczyt
+  // i liczbę kroków osobno dla pętli głównej ('') i każdego subagenta; czyta je turn.complete.
+  on('turn.step', async function* ($, e, next) {
+    const result = yield* next(e)
+    const u = result.usage
+    if (u) {
+      const ctx = u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens
+      const klucz = e.agentId ?? ''
+      await update($, ctxMaxTury, a => ({ ...a, [klucz]: { ctx: Math.max(a[klucz]?.ctx ?? 0, ctx), kroki: (a[klucz]?.kroki ?? 0) + 1 } }))
+    }
+    return result
+  }).catch(async function* ($, e, next) {
+    return yield* next(e)
+  })
 }
+
+// Prompt z powiadomienia systemowego (nie od właściciela).
+const POWIADOMIENIE_RE = /^<(system-reminder|task-notification|cross-session-message|command-message)>/
+// Tura z takim przyrostem w repo zwykle nie jest zwykłą pracą (import, generowanie, scalenie).
+const ODSTEP_COMMITY = 50
+const ODSTEP_LINIE = 20000
 
 // Wołane z jedynego hooka `turn.complete` w register.tsx (host nie przyjmuje drugiego bez matchera).
 export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput): Promise<void> {
   if (e.agentId !== undefined) return
+  // Szczyt kontekstu tej tury; zerujemy też wtedy, gdy wpisu nie będzie, żeby nie przechodził na następną turę.
+  const ck = await zabierzCtx($, '')
   const s = await read($, start)
   if (!s || s.turnId !== e.turnId) return
   await update($, start, () => null)
@@ -223,7 +308,7 @@ export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput):
     await update($, sesjaSkl, a => ({ we: a.we + skl.we, zapis: a.zapis + skl.zapis, odczyt: a.odczyt + skl.odczyt, wy: a.wy + skl.wy }))
   }
   void (async () => {
-    const [t, usd, repo, ctx] = await Promise.all([$.clock.now(), kosztSesji($), katalogRepo($), kontekstSesji($)])
+    const [t, usd, repo, ctx, sesja] = await Promise.all([$.clock.now(), kosztSesji($), katalogRepo($), kontekstSesji($), infoSesji($)])
     const u = e.usage
     const wpis: WpisLogu = {
       t: new Date(s.t).toISOString(),
@@ -246,6 +331,13 @@ export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput):
       wpis.model = u.model
     }
     if (ctx !== undefined) wpis.ctx = ctx
+    if (sesja.id) wpis.sesja = sesja.id
+    if (sesja.nazwa) wpis.nazwa = sesja.nazwa
+    if (ck) {
+      wpis.ctxMax = ck.ctx
+      wpis.kroki = ck.kroki
+    }
+    if (POWIADOMIENIE_RE.test(s.prompt)) wpis.powiadomienie = true
     // Agenci od poprzedniego wpisu (też ci, którzy skończyli między turami); zerujemy po odczycie.
     const ag = await read($, logAgenci)
     if (ag.liczba > 0) {
@@ -263,7 +355,46 @@ export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput):
         if (n > 0) wpis.commity = n
       }
     }
+    if ((wpis.commity ?? 0) > ODSTEP_COMMITY || (wpis.plus ?? 0) + (wpis.minus ?? 0) > ODSTEP_LINIE) wpis.odstep = true
     Object.assign(wpis, zadanieTury(s.ids ?? [], await wczytajZadania($, repo)))
     await dopisz($, wpis)
   })().catch(() => undefined)
+}
+
+// Osobny log tur subagentów ~/.claude/pawers/agenci-RRRR-MM.jsonl: jedna linia na `turn.complete` agenta.
+// Wołane z hooka `turn.complete` w register.tsx; bez `e.usage` nic nie zapisuje. Nazwy pól czyta skrypt szacuj.mjs.
+export async function logAgentTurn(
+  $: EngineInterface,
+  e: TurnCompleteInput,
+  meta: { opis: string; typ: string; model: string; zadanie?: string; minuty: number; status: string; usd: number },
+): Promise<void> {
+  if (!e.agentId) return
+  // Zerujemy szczyt też wtedy, gdy wpisu nie będzie, żeby nie przechodził na następne wznowienie agenta.
+  const ck = await zabierzCtx($, e.agentId)
+  const u = e.usage
+  if (!u) return
+  const [t, repo, sesja] = await Promise.all([$.clock.now(), katalogRepo($), infoSesji($)])
+  const linia: Record<string, unknown> = {
+    t: new Date(t).toISOString(),
+    agent: e.agentId,
+    sesja: sesja.id,
+    nazwa: sesja.nazwa,
+    projekt: nazwaProjektu(repo),
+  }
+  if (meta.zadanie) linia.zadanie = meta.zadanie
+  Object.assign(linia, {
+    typ: meta.typ,
+    model: meta.model,
+    opis: meta.opis.slice(0, 80),
+    status: meta.status,
+    min: Math.round(meta.minuty * 10) / 10,
+    tokWe: u.input_tokens,
+    tokZapis: u.cache_creation_input_tokens,
+    tokOdczyt: u.cache_read_input_tokens,
+    tokWy: u.output_tokens,
+    ctxMax: ck?.ctx ?? 0,
+    kroki: ck?.kroki ?? 0,
+    usd: Math.round(meta.usd * 10000) / 10000,
+  })
+  await dopiszDo($, await plikLogu($, t, 'agenci'), linia)
 }

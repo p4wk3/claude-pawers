@@ -1,6 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
+import { infoSesji, podpisSesji } from './log'
+
 // Przypomnienie o koszcie sesji po commicie i pushu: tylko toast dla właściciela, bez notify
 // i bez tekstu dla modelu (zero tokenów). Wołane z hooka tool.call w repo.tsx.
 const USTAWIENIA = '.claude/sztab.json'
@@ -25,11 +27,11 @@ export async function ustawienia($: EngineInterface): Promise<{ wlaczone: boolea
   }
 }
 
-export function tekstPrzypomnienia(usd: number, kurs: number, skl: { we: number; zapis: number; odczyt: number; wy: number }, ctx: number | undefined, nowaSesja: boolean, projekt?: string): string {
+export function tekstPrzypomnienia(usd: number, kurs: number, skl: { we: number; zapis: number; odczyt: number; wy: number }, ctx: number | undefined, nowaSesja: boolean, projekt?: string, sesja?: string): string {
   const suma = skl.we + skl.zapis + skl.odczyt + skl.wy
   const proc = (x: number) => `${Math.round((x / suma) * 100)}%`
   const pln = (usd * kurs).toFixed(2).replace('.', ',')
-  const czesci = [`Sesja${projekt ? ` w ${projekt}` : ''}: $${usd.toFixed(2)} ≈ ${pln} zł`]
+  const czesci = [`Sesja${sesja ? ` ${sesja}` : ''}${projekt ? ` w ${projekt}` : ''}: $${usd.toFixed(2)} ≈ ${pln} zł`]
   if (suma > 0) czesci.push(`zapis ${proc(skl.zapis)}`, `odczyt ${proc(skl.odczyt)}`, `wyjście ${proc(skl.wy)} (pętla główna)`)
   if (ctx !== undefined) czesci.push(`kontekst ${Math.round(ctx / 1000)} tys. tokenów`)
   return `${czesci.join(' · ')}.${nowaSesja ? ' Zacznij nową sesję (/clear) albo /sztab:handoff.' : ''}`
@@ -56,7 +58,8 @@ export async function przypomnij($: EngineInterface, rodzaj: 'commit' | 'push', 
     // Nazwa katalogu sesji: toast widać w całej aplikacji, więc mówi, której sesji dotyczy.
     const cwd = await $.session.cwd().catch(() => '')
     const projekt = cwd.replace(/\\/g, '/').split('/').filter(Boolean).pop()
-    $.ui.toast(tekstPrzypomnienia(usd, kurs, await read($, sesjaSkl), ctx, nowaSesja, projekt), { timeoutMs: TOAST_MS })
+    const podpis = podpisSesji(await infoSesji($))
+    $.ui.toast(tekstPrzypomnienia(usd, kurs, await read($, sesjaSkl), ctx, nowaSesja, projekt, podpis), { timeoutMs: TOAST_MS })
   } catch {
     // przypomnienie jest dodatkiem
   }
