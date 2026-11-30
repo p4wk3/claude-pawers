@@ -76,7 +76,7 @@ test('push: toast z kosztem i udziałami, bez tekstu dla modelu', async ($, on) 
   const r = await bash($, 'git push origin dev')
   expect(toasty.length).toBe(1)
   const t = toasty[0]!
-  expect(t.text).toContain('$4.20 ≈ 15,54 zł')
+  expect(t.text).toContain('Sesja w x: $4.20 ≈ 15,54 zł')
   // Zapis $5.00, odczyt $0.20, wyjście $2.00: razem $7.20.
   expect(t.text).toContain('zapis 69%')
   expect(t.text).toContain('odczyt 3%')

@@ -25,11 +25,11 @@ export async function ustawienia($: EngineInterface): Promise<{ wlaczone: boolea
   }
 }
 
-export function tekstPrzypomnienia(usd: number, kurs: number, skl: { we: number; zapis: number; odczyt: number; wy: number }, ctx: number | undefined, nowaSesja: boolean): string {
+export function tekstPrzypomnienia(usd: number, kurs: number, skl: { we: number; zapis: number; odczyt: number; wy: number }, ctx: number | undefined, nowaSesja: boolean, projekt?: string): string {
   const suma = skl.we + skl.zapis + skl.odczyt + skl.wy
   const proc = (x: number) => `${Math.round((x / suma) * 100)}%`
   const pln = (usd * kurs).toFixed(2).replace('.', ',')
-  const czesci = [`Sesja: $${usd.toFixed(2)} ≈ ${pln} zł`]
+  const czesci = [`Sesja${projekt ? ` w ${projekt}` : ''}: $${usd.toFixed(2)} ≈ ${pln} zł`]
   if (suma > 0) czesci.push(`zapis ${proc(skl.zapis)}`, `odczyt ${proc(skl.odczyt)}`, `wyjście ${proc(skl.wy)} (pętla główna)`)
   if (ctx !== undefined) czesci.push(`kontekst ${Math.round(ctx / 1000)} tys. tokenów`)
   return `${czesci.join(' · ')}.${nowaSesja ? ' Zacznij nową sesję (/clear) albo /sztab:handoff.' : ''}`
@@ -53,7 +53,10 @@ export async function przypomnij($: EngineInterface, rodzaj: 'commit' | 'push', 
     await update($, przyp, () => ({ t, usd, commit: bylCommit }))
     const ctx = u.context?.tokens
     const nowaSesja = (ctx !== undefined && ctx > KONTEKST_DUZY) || (rodzaj === 'push' && bylCommit)
-    $.ui.toast(tekstPrzypomnienia(usd, kurs, await read($, sesjaSkl), ctx, nowaSesja), { timeoutMs: TOAST_MS })
+    // Nazwa katalogu sesji: toast widać w całej aplikacji, więc mówi, której sesji dotyczy.
+    const cwd = await $.session.cwd().catch(() => '')
+    const projekt = cwd.replace(/\\/g, '/').split('/').filter(Boolean).pop()
+    $.ui.toast(tekstPrzypomnienia(usd, kurs, await read($, sesjaSkl), ctx, nowaSesja, projekt), { timeoutMs: TOAST_MS })
   } catch {
     // przypomnienie jest dodatkiem
   }

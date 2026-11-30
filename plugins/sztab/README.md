@@ -195,6 +195,8 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.19.1** — toast z kosztem mówi, której sesji dotyczy: „Sesja w <katalog>: …”.
+
 - **0.19.0** — zamiast cq własny folder `pulapki/` w pluginie: indeks (`INDEX.md`, jedna linia na
   wpis) i pliki tematyczne z 39 sprawdzonymi pułapkami (Supabase, Windows, Caddy/DNS, Docker/CI, Rust,
   agenci, serwery, wideo). Orkiestrator grepuje indeks po technologiach zadania i wkleja trafione
