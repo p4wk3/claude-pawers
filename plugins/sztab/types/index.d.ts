@@ -14,6 +14,10 @@ export type AgentRow = {
   answer?: string
   // Szacunek kosztu w USD z cennika API (subskrypcja płaci inaczej; to miara skali).
   costUsd?: number
+  // Czas ostatniej czynności (tool.call); brak = od startu.
+  lastActivityAt?: number
+  // Toast o postoju już poszedł; kasuje go następna czynność.
+  stallAlerted?: boolean
 }
 
 // Sumy na zadanie, zapisywane do .claude/sztab-koszty.json (narastająco między sesjami).

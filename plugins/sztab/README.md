@@ -56,7 +56,8 @@ w panelu.
 - **Zadania w panelu i pasek MVP** potrzebują źródła zadań — inaczej ich po prostu nie ma:
   - **Linear** podłączony do Claude Code (connector albo serwer MCP Lineara), z którego orkiestrator
     przepisuje zadania do pliku, **albo**
-  - **plik `.claude/zadania.json`** w repo, prowadzony ręcznie albo przez orkiestratora.
+  - **plik `.claude/zadania.json`** w repo, który orkiestrator prowadzi sam w trakcie pracy
+    (skrypt `zadanie.mjs`). Właściciel niczego nie wpisuje ręcznie — mówi, co jest do zrobienia.
 
   Obie drogi ustawia komenda `/pawers-setup`.
 - **Kalendarz Google** (connector) — opcjonalny. Z nim `/raport` czyta wczorajsze i dzisiejsze
@@ -193,6 +194,11 @@ claude plugin test .
 ```
 
 ## Zmiany
+
+- **0.16.0** — toast, gdy subagent nie zrobił nic od 5 minut (raz na postój; wyłącza go
+  `przypomnienia: false` w `.claude/sztab.json`), a w panelu taki wiersz ma żółte „bez ruchu N min”.
+  Gotowy agent pokazuje w wierszu swój koszt (≈$, z cennika API). `/pawers-setup` nie twierdzi już, że
+  plik zadań prowadzi właściciel ręcznie: bez trackera zadania zakłada i przesuwa orkiestrator.
 
 - **0.15.0** — Opus tylko w agencie albo podsesji, za zgodą właściciela: skill opisuje luźno, kiedy
   jest potrzebny (decyzja projektowa z drogim odwrotem, ryzyko danych lub pieniędzy, dwa nieudane

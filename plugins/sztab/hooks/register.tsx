@@ -7,6 +7,7 @@ import { OPISY, komendy } from './komendy'
 import { costOf } from './cennik'
 import { kosztAgenta, logTurnComplete, policzAgenta, registerLog } from './log'
 import { registerRepo, repoDesktop, repoTerminal } from './repo'
+import { ustawienia } from './przypomnienie'
 
 const PANE = 'sztab'
 const TITLE = 'Sztab'
@@ -210,11 +211,39 @@ function writeActivity($: EngineInterface, id: string, text: string): void {
   lastWrite.set(id, Date.now())
   // Agent wznowiony wiadomością (SendMessage) nie przechodzi przez agent.spawn: jego pierwsza
   // czynność przywraca wiersz do „pracuje”.
+  const t = Date.now()
   void update($, agents, rows =>
-    rows.some(r => r.id === id && (r.activity !== text || !RUNNING.has(r.status)))
-      ? rows.map(r => (r.id === id ? { ...r, activity: text, status: 'running', endedAt: undefined } : r))
+    rows.some(r => r.id === id)
+      ? rows.map(r =>
+          r.id === id ? { ...r, activity: text, status: 'running', endedAt: undefined, lastActivityAt: t, stallAlerted: undefined } : r,
+        )
       : rows,
   )
+}
+
+// Agent bez nowej czynności tyle minut = toast dla właściciela (raz na postój). Długie polecenie też tak
+// wygląda, więc toast tylko pyta, nie przerywa.
+const STALL_MS = 5 * 60 * 1000
+
+function stalledFor(r: AgentRow, t: number): number {
+  return RUNNING.has(r.status) ? t - (r.lastActivityAt ?? r.startedAt) : 0
+}
+
+async function checkStalls($: EngineInterface): Promise<void> {
+  const t = await $.clock.now()
+  const hit = (await read($, agents)).filter(r => !r.stallAlerted && stalledFor(r, t) >= STALL_MS)
+  if (hit.length === 0) return
+  const ids = new Set(hit.map(r => r.id))
+  await update($, agents, rows => rows.map(r => (ids.has(r.id) ? { ...r, stallAlerted: true } : r)))
+  if (!(await ustawienia($)).wlaczone) return
+  for (const r of hit) {
+    const who = avatarFor(r.type).label.replace(/ \(.*\)$/, '')
+    const min = Math.floor(stalledFor(r, t) / 60000)
+    $.ui.toast(
+      `${who} bez ruchu od ${min} min: ${cut(splitTask(r.description).rest, 60)}. Może czeka na długie polecenie — zajrzyj do panelu /sztab.`,
+      { timeoutMs: 20000 },
+    )
+  }
 }
 
 function noteActivity($: EngineInterface, id: string, text: string): void {
@@ -383,7 +412,10 @@ export const register: Register = on => {
       flushActivity($)
       void (async () => {
         const rows = await read($, agents)
-        if (rows.some(r => RUNNING.has(r.status))) await refreshAgents($)
+        if (rows.some(r => RUNNING.has(r.status))) {
+          await refreshAgents($)
+          await checkStalls($)
+        }
         if (tick % 4 === 0) await refreshCtx($)
         if (tick % 30 === 0) await refreshZadania($)
       })()
@@ -605,7 +637,7 @@ export const register: Register = on => {
 
           {!zs && (
             <Text dimColor wrap="wrap">
-              Zadania i pasek MVP: podłącz Linear albo prowadź plik .claude/zadania.json — ustawi to /pawers-setup.
+              Zadania i pasek MVP: /pawers-setup (Linear albo plik, który prowadzi orkiestrator).
             </Text>
           )}
 
@@ -679,9 +711,12 @@ export const register: Register = on => {
                     const { rest } = splitTask(r.description)
                     const isOpen = opened.includes(r.id)
                     const canOpen = !isRun && r.answer !== undefined
-                    const detail = isRun && r.activity
-                      ? `${who.label} · ${r.activity}`
-                      : `${who.label} · ${r.model}${r.tokens ? ` · ${kTokens(r.tokens)} tokenów` : ''}`
+                    const stall = stalledFor(r, t)
+                    const detail = isRun && stall >= STALL_MS
+                      ? `${who.label} · bez ruchu ${Math.floor(stall / 60000)} min${r.activity ? ` · ostatnio ${r.activity}` : ''}`
+                      : isRun && r.activity
+                        ? `${who.label} · ${r.activity}`
+                        : `${who.label} · ${r.model}${r.tokens ? ` · ${kTokens(r.tokens)} tokenów` : ''}${r.costUsd ? ` · ≈${usd(r.costUsd)}` : ''}`
                     return (
                       <Box key={r.id} flexDirection="row" gap={1} marginTop={1} alignItems="center">
                         <Svg
@@ -711,7 +746,9 @@ export const register: Register = on => {
                             )}
                             <Text dimColor>{clock(endOf(r) - r.startedAt)}</Text>
                           </Box>
-                          <Text dimColor wrap="truncate-end">{detail}</Text>
+                          <Text dimColor={!(isRun && stall >= STALL_MS)} color={isRun && stall >= STALL_MS ? 'warning' : undefined} wrap="truncate-end">
+                            {detail}
+                          </Text>
                           {canOpen && isOpen && (
                             <Box marginTop={1}>
                               <Text dimColor wrap="wrap">{r.answer}</Text>
@@ -769,7 +806,7 @@ export const register: Register = on => {
         {!zs && (
           <Box marginTop={1}>
             <Text dimColor wrap="wrap">
-              Zadania i pasek MVP: podłącz Linear albo prowadź plik .claude/zadania.json — ustawi to /pawers-setup.
+              Zadania i pasek MVP: /pawers-setup (Linear albo plik, który prowadzi orkiestrator).
             </Text>
           </Box>
         )}
@@ -803,9 +840,12 @@ export const register: Register = on => {
               const mark = isRunning ? '●' : r.status === 'completed' ? '✓' : '✗'
               const markColor = isRunning ? 'claude' : r.status === 'completed' ? 'success' : 'error'
               const elapsed = clock(endOf(r) - r.startedAt)
-              const detail = isRunning && r.activity
-                ? `${r.activity} · ${elapsed}`
-                : `${r.type} · ${r.model} · ${elapsed}${r.tokens ? ` · ${kTokens(r.tokens)} tokenów` : ''}`
+              const stall = stalledFor(r, t)
+              const detail = isRunning && stall >= STALL_MS
+                ? `bez ruchu ${Math.floor(stall / 60000)} min · ${elapsed}`
+                : isRunning && r.activity
+                  ? `${r.activity} · ${elapsed}`
+                  : `${r.type} · ${r.model} · ${elapsed}${r.tokens ? ` · ${kTokens(r.tokens)} tokenów` : ''}${r.costUsd ? ` · ≈${usd(r.costUsd)}` : ''}`
               return (
                 <Box key={r.id} flexDirection="column">
                   <Text wrap="truncate-end" dimColor={!isRunning}>

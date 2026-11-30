@@ -14,7 +14,7 @@ const COMMIT_USD = 1
 const przyp = atom({ plugin: 'sztab', key: 'przyp' } as const, { t: 0, usd: 0, commit: false })
 const sesjaSkl = atom({ plugin: 'sztab', key: 'sesjaSkl' } as const, { we: 0, zapis: 0, odczyt: 0, wy: 0 })
 
-async function ustawienia($: EngineInterface): Promise<{ wlaczone: boolean; kurs: number }> {
+export async function ustawienia($: EngineInterface): Promise<{ wlaczone: boolean; kurs: number }> {
   try {
     const cfg = JSON.parse(await $.fs.read(USTAWIENIA)) as { przypomnienia?: unknown; kursPln?: unknown }
     const kurs = typeof cfg.kursPln === 'number' && Number.isFinite(cfg.kursPln) && cfg.kursPln > 0 ? cfg.kursPln : KURS_PLN
