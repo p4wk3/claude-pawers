@@ -43,3 +43,5 @@ evidence:
 - refresh in cookie adapter - packages/platform-core/src/supabase/server.ts:21-38
 unknown: UNKNOWN: production expiry; resolves: GoTrue env `GOTRUE_JWT_EXP` on the server
 ```
+
+If the task turns out to need deeper judgement than a step-by-step brief allows (an open design decision with costly rollback, risk to production data, permissions or payments, a subtle bug you could not reproduce, or the same failure twice), do not guess: stop and end your report with the line `needs-opus: <reason>`.

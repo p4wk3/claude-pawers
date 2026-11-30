@@ -194,6 +194,13 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.15.0** — Opus tylko w agencie albo podsesji, za zgodą właściciela: skill opisuje luźno, kiedy
+  jest potrzebny (decyzja projektowa z drogim odwrotem, ryzyko danych lub pieniędzy, dwa nieudane
+  podejścia Sonneta, subtelny błąd), a rzemieślnik i badacz zgłaszają to linią `needs-opus:`. Sesja
+  główna nie przełącza modelu. Kontrola kosztu: pytanie z kwotą tylko przed Opusem, recenzentem,
+  workflow, więcej niż 3 agentami, ultracode i nową sesją; postój, gdy koszt zadania przekroczy
+  szacunek o połowę.
+
 - **0.14.0** — nowy skill `/sztab:handoff`: zapisuje krótką notatkę przekazania w `.claude/handoff/`
   (cel, stan, powody decyzji, odnośniki, następny krok) i startuje świeżą sesję. Skill `sztab` ma sekcję
   „Granice faz” (kiedy `/clear`, handoff, podsesja albo `/compact`). Toast podpowiada teraz

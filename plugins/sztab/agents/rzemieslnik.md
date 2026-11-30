@@ -52,3 +52,5 @@ brief-gaps: brief said `page.tsx:18`, call was at `page.tsx:21`
 lesson: give line numbers from current HEAD
 commit: 3f9c2ab
 ```
+
+If the task turns out to need deeper judgement than a step-by-step brief allows (an open design decision with costly rollback, risk to production data, permissions or payments, a subtle bug you could not reproduce, or the same failure twice), do not guess: stop and end your report with the line `needs-opus: <reason>`.

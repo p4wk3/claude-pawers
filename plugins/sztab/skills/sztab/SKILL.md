@@ -47,6 +47,35 @@ Podsesja:
 
 Nie zmieniaj modelu ani poziomu wysiłku w trakcie sesji i nie przełączaj konektorów — to kasuje cache.
 
+## 0b. Opus i kontrola kosztu
+
+**Opus.** Sesja główna zostaje na swoim modelu (domyślnie Sonnet) — nie przełączasz jej przez `/model`.
+Opus pracuje tylko w agencie albo podsesji (`model: "opus"`), i tylko za zgodą właściciela.
+
+Potrzeba Opusa (luźno — wystarczy jedno):
+- otwarta decyzja projektowa z kilkoma sensownymi wariantami i drogim odwrotem (architektura, schemat
+  bazy, granice modułów, plan sprintu);
+- ryzyko danych albo pieniędzy: migracja na danych produkcyjnych, uprawnienia, płatności, bezpieczeństwo;
+- Sonnet dwa razy poległ na tym samym (`FAIL`/`PARTIAL`, błąd wraca po poprawce);
+- subtelny błąd: współbieżność, cache, synchronizacja, błąd bez pewnej reprodukcji.
+
+Nie jest potrzebą: powolność, duży, ale mechaniczny diff, research, teksty, notatki.
+
+Proponujesz **jednym zdaniem**: co, dlaczego i ile (Opus kosztuje ok. 2× tyle co Sonnet na tych samych
+tokenach), np. „Migracja dotyka danych klientów — puścić rzemieślnika na Opusie (ok. $1,50 zamiast
+$0,75)?”. Uruchamiasz na „tak”; bez odpowiedzi — Sonnet. Subagent, który trafi na taką potrzebę, nie
+zgaduje: kończy raport linią `needs-opus: <powód>`, a Ty zamieniasz ją w propozycję dla właściciela.
+
+**Kontrola kosztu bez hamowania pracy.**
+- Zwykła praca idzie sama, bez pytań: zwiadowca, badacz, rzemieślnik i tester na swoich modelach.
+- Pytasz (jednym zdaniem, z kwotą) tylko przed: Opusem, recenzentem, workflow albo więcej niż 3
+  subagentami naraz, ultracode, nową sesją albo podsesją. Takie decyzje zbieraj w jedną propozycję
+  przy planie, nie pytaj co krok.
+- Plan większego zadania kończysz szacunkiem (`/szacuj`). Po przyjęciu planu działasz w jego ramach
+  bez pytań.
+- Gdy koszt zadania przekroczy szacunek o połowę (panel albo `szacuj.mjs --zadanie <id>`), zatrzymaj
+  się i powiedz jednym zdaniem: ile poszło, ile według Ciebie zostało i czy jechać dalej.
+
 ## 1. Zadanie
 
 Każda praca ma zadanie w trackerze projektu (Linear, GitHub Issues, Jira — patrz `CLAUDE.md`).
@@ -112,8 +141,7 @@ Agenci z tej wtyczki mają przedrostek `sztab:` (`subagent_type: "sztab:zwiadowc
 | `sztab:montazysta` | sonnet | montaż: transkrypcja ze znacznikami słów, sceny pod nagrany głos, tła dźwiękowe, napisy, eksport poziomy, pionowy i lekki na telefon (sekcja 4a) | budowania scen |
 
 - **Rzemieślnik domyślnie na sonnecie**, ze zleceniem krok po kroku (sekcja 4: `steps:`, `stop-if:`).
-  `model: "opus"` tylko wtedy, gdy w zleceniu zostaje otwarta decyzja projektowa, której nie da się
-  rozpisać na kroki. Opus nie leczy powolności: w teście sesja Opusa trwała 57 min, prawie cały czas
+  `model: "opus"` tylko według sekcji 0b (potrzeba i zgoda właściciela). Opus nie leczy powolności: w teście sesja Opusa trwała 57 min, prawie cały czas
   kompilacja od zera w świeżym worktree; Sonnet ze wspólnym cache kompilacji — 3,5 min, wynik poprawny.
 - Rzemieślnik zmieniający kod pracuje w **osobnym worktree** (`isolation: "worktree"`), na własnej
   gałęzi — wtedy kilku może iść równolegle, a główny checkout zostaje czysty.
@@ -321,7 +349,7 @@ Wejście na produkcję — **tylko na wyraźne polecenie właściciela**, z list
 
 ## 6. Podsesje i sprinty
 
-Duży sprint (kilka–kilkanaście zadań) prowadzi osobna **podsesja** (na Opusie, ze Sztabem), a sesja
+Duży sprint (kilka–kilkanaście zadań) prowadzi osobna **podsesja** (na Sonnecie, ze Sztabem; Opus według sekcji 0b), a sesja
 główna zostaje z właścicielem. Podział ról:
 
 - **Sesja główna** planuje sprint: mapa kodu od badacza (`plik:linia` dla każdego zadania), plik planu
@@ -369,5 +397,5 @@ zespołu. Zasady:
 - **g)** Push, merge do `main` i wdrożenie zostają w sesji głównej po powrocie workflow — nigdy
   w agencie workflow.
 - **h)** Koszt: wydatki workflow w tle trafiają do logu przy następnym prompcie. Duży workflow
-  oszacuj przed startem przez `/szacuj`. Ultracode tylko do dużych przeglądów, migracji i audytów;
+  oszacuj przed startem przez `/szacuj`. Ultracode tylko na wyraźną prośbę właściciela (duże przeglądy, migracje, audyty);
   na co dzień wyłączony, a `workflowSizeGuideline` małe albo średnie.
