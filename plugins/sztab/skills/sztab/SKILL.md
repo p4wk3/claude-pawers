@@ -125,6 +125,29 @@ tokeny i liczba promptów — z prawdziwych danych, nie z wyczucia.
   plan implementacji, kończysz go jedną propozycją: „Sprawdzić koszt względem metryk? (/szacuj)”.
   Proponujesz, nie uruchamiasz bez prośby.
 
+## 1b. Wspólna wiedza agentów (cq)
+
+Gdy w sesji są narzędzia cq (plugin `cq`: `query`, `propose`, `confirm`, `flag`), Sztab używa ich tak,
+żeby nie kosztowało to tempa. Bez cq tę sekcję pomijasz.
+
+- **Przy planowaniu, raz na zadanie:** zanim rozpiszesz plan albo zlecisz badacza, jedno `query` z tagami
+  technologii zadania (`domains`, `languages`, `frameworks` — np. `["supabase","rls"]`, `["typescript"]`,
+  `["nextjs"]`). Pytasz Ty, nie subagenci. Agentom pytania cq nie zlecasz.
+- **Wynik trafia do zlecenia**, nie do rozmowy: trafne wskazówki wpisujesz w pole `known-pitfalls:`
+  (jedna linia na wskazówkę, z id `ku_…`). Właścicielowi mówisz o cq tylko wtedy, gdy wynik zmienił
+  plan — jednym zdaniem, bez tabeli.
+- **Badacz dopiero po cq:** jeśli cq odpowiada na pytanie, badacza nie puszczasz albo zawężasz mu
+  zlecenie do sprawdzenia tej wskazówki. To najtańsza oszczędność z cq.
+- **Potwierdzanie i flagi bez pytania:** wskazówka sprawdziła się w pracy — `confirm`; okazała się
+  błędna albo nieaktualna — `flag` z powodem. Robisz to od razu po raporcie agenta.
+- **Nowa wiedza za zgodą:** rzemieślnik, badacz i tester kończą raport linią `cq-candidate: <insight>`,
+  gdy trafili na coś nieoczywistego (błąd z mylącym komunikatem, pułapka wersji, nieudokumentowane
+  zachowanie). Ty zamieniasz to w szkic: ogólny, **bez nazw projektu, klienta, ścieżek, adresów i
+  sekretów**. Propozycję zgłaszasz właścicielowi jednym zdaniem przy najbliższym raporcie albo przy
+  domknięciu, razem z innymi decyzjami (sekcja 0b), i wysyłasz `propose` dopiero na „tak”.
+- Rutynowe edycje w kodzie, który już znasz z tej sesji, nie wymagają `query`. Jedno zapytanie na
+  temat na sesję.
+
 ## 2. Zespół
 
 Agenci z tej wtyczki mają przedrostek `sztab:` (`subagent_type: "sztab:zwiadowca"`).
@@ -216,6 +239,7 @@ stop-if: `listVisits` has other callers than page.tsx; any step needs a file out
 done-when: list shows only visits of the current location; typecheck passes
 no: commit on branch mng-140, no push; do not touch src/lib/labels.ts (another agent edits it); max 2 files
 rules: RLS is organization-scoped; `"use server"` files export only async functions
+known-pitfalls: ku_… supabase `.eq()` after `.order()` is ignored by the type builder (from cq, only when relevant)
 build: reuse main repo `node_modules` and `.next/cache`; test only package fryzapp; never full build or e2e
 checks: `npx tsc --noEmit`, `pnpm --filter @mnghub/fryzapp test visits`
 report: sztab-speak
@@ -236,6 +260,7 @@ report: sztab-speak
   file Y (another agent does)”.
 - **Zasady projektu, które mogą ugryźć** (`rules:`) — obowiązkowo; wypisz z `CLAUDE.md` te, które go
   dotyczą. Nie zakładaj, że agent je sam znajdzie.
+- **`known-pitfalls`** — tylko gdy `query` cq coś zwróciło (sekcja 1b); inaczej pole pomijasz.
 - **`build`** — w projektach kompilowanych: wspólny cache, które pakiety testować, czego nie uruchamiać.
   Sprawdzone lekcje: ciężkie testy po jednym naraz (kilku agentów naraz zatyka komputer); przy
   ponownym przeglądzie testy tylko zmienionych pakietów; przy wspólnym katalogu kompilacji `touch`
@@ -336,6 +361,8 @@ rozmawiasz z właścicielem.
    się albo zmienia sposób pisania zleceń, dopisz do pamięci projektu i powiedz właścicielowi w jednej
    linii (np. „Sonnet pominął klawisz Delete — w zleceniach wypisuję teraz wszystkie klawisze”).
    Zmiany w `CLAUDE.md` albo w tym pluginie proponujesz, nie robisz sam.
+   Linie `cq-candidate:` z raportów: `confirm`/`flag` od razu, nowe wpisy jako jedna propozycja do
+   akceptacji (sekcja 1b).
 7. Rzeczy spoza zadania, które agenci zgłosili — nowe zadania w trackerze, nie robione od razu.
 8. Posprzątaj: worktree agentów usuń (`git worktree remove`) tylko scalone i bez niezacommitowanych zmian,
    po sprawdzeniu (`git -C <worktree> status`, `git branch --merged`); scalone gałęzie skasuj lokalnie.

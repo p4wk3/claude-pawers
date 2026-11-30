@@ -195,6 +195,11 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.17.0** — integracja z cq (wspólna wiedza agentów), gdy plugin `cq` jest w sesji: orkiestrator
+  robi jedno `query` przy planowaniu zadania i wpisuje trafne wskazówki do zlecenia (`known-pitfalls:`),
+  zanim puści badacza. `confirm`/`flag` od razu, bez pytania. Rzemieślnik, badacz i tester zgłaszają
+  nową wiedzę linią `cq-candidate:`, a `propose` idzie dopiero za zgodą właściciela, bez nazw projektu.
+
 - **0.16.0** — toast, gdy subagent nie zrobił nic od 5 minut (raz na postój; wyłącza go
   `przypomnienia: false` w `.claude/sztab.json`), a w panelu taki wiersz ma żółte „bez ruchu N min”.
   Gotowy agent pokazuje w wierszu swój koszt (≈$, z cennika API). `/pawers-setup` nie twierdzi już, że
