@@ -1,6 +1,6 @@
 {
   "name": "sztab",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "description": "Orkiestrator z 8 subagentami (zwiadowca, badacz, rzemieślnik, recenzent, tester, modelarz, animator, montażysta), panel /sztab z repo i kosztami, opcjonalny recenzent i bramka wdrożeń, pasek MVP, /raport, /podsumowanie, /pawers-setup, globalny log kosztu promptów i szacunki w tokenach",
   "author": {
     "name": "p4wk3",

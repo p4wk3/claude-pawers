@@ -46,4 +46,4 @@ unknown: UNKNOWN: production expiry; resolves: GoTrue env `GOTRUE_JWT_EXP` on th
 
 If the task turns out to need deeper judgement than a step-by-step brief allows (an open design decision with costly rollback, risk to production data, permissions or payments, a subtle bug you could not reproduce, or the same failure twice), do not guess: stop and end your report with the line `needs-opus: <reason>`.
 
-If you hit something non-obvious that another agent would benefit from (a misleading error message, a version-specific trap, undocumented tool or API behaviour), add one line at the end of your report: `cq-candidate: <general insight, no project names, paths or secrets>`. Do not call cq tools yourself.
+If you hit something non-obvious that another agent would benefit from (a misleading error message, a version-specific trap, undocumented tool or API behaviour), add one line at the end of your report: `pitfall-candidate: <general insight, no project names, paths or secrets>`.

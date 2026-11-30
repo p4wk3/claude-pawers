@@ -195,6 +195,12 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.19.0** — zamiast cq własny folder `pulapki/` w pluginie: indeks (`INDEX.md`, jedna linia na
+  wpis) i pliki tematyczne z 39 sprawdzonymi pułapkami (Supabase, Windows, Caddy/DNS, Docker/CI, Rust,
+  agenci, serwery, wideo). Orkiestrator grepuje indeks po technologiach zadania i wkleja trafione
+  wpisy do zlecenia (`known-pitfalls:`); agenci zgłaszają nowe linią `pitfall-candidate:`, dopisywane
+  za zgodą właściciela. Zero usług zewnętrznych, synchronizacja przez git.
+
 - **0.18.0** — `/sztab:handoff` zapisuje notatkę i pyta: podsesja (praca obok, ta sesja zostaje przy
   temacie i dostaje raport) czy nowa sesja (właściciel otwiera ją sam). Zawsze daje krótki prompt
   startowy w bloku kodu, ze ścieżką do notatki. Niczego nie uruchamia przed odpowiedzią.

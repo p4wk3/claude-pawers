@@ -65,4 +65,4 @@ not-tested: 768 px, because the brief limited the run to mobile
 detail: C:/tmp/scratch/mng-140/
 ```
 
-If you hit something non-obvious that another agent would benefit from (a misleading error message, a version-specific trap, undocumented tool or API behaviour), add one line at the end of your report: `cq-candidate: <general insight, no project names, paths or secrets>`. Do not call cq tools yourself.
+If you hit something non-obvious that another agent would benefit from (a misleading error message, a version-specific trap, undocumented tool or API behaviour), add one line at the end of your report: `pitfall-candidate: <general insight, no project names, paths or secrets>`.
