@@ -30,8 +30,10 @@ w panelu.
 - **Globalny log i szacunki w tokenach** — każdy prompt głównej sesji, w każdym projekcie, trafia jako
   jedna linia JSON do `~/.claude/pawers/log-RRRR-MM.jsonl`: początek promptu, przyrost kosztu sesji
   (z subagentami, cennik API), tokeny, czas, a z gita pliki, `+`/`−` linii i commity tej tury.
-  `node skills/sztab/szacuj.mjs` liczy z niego metrykę (USD i tokeny na prompt i na 100 linii, per
-  projekt) i szacunek (`--linie 400`, `--prompty 12`, `--projekt`, `--dni`, `--json`). Orkiestrator
+  `node skills/sztab/szacuj.mjs` liczy z niego metrykę (tokeny nowej pracy i kontekst, USD obok, per
+  projekt) i szacunek (`--tok 800000`, `--prompty 12`, `--linie 400`, `--projekt`, `--dni`, `--json`);
+  `--sesje` i `--agenci` pokazują, kiedy sesje przekraczały 150 tys. kontekstu i ile pracy mieści się
+  w agencie (log subagentów: `agenci-RRRR-MM.jsonl`). Orkiestrator
   szacuje pracę tą metryką, nigdy w godzinach ani dniach. Wpis dostaje id zadania (z promptu albo
   jedynego „w toku” w pliku zadań), więc `--zadanie MNG-140` i `--zadania` pokazują faktyczny koszt
   zadań. Szacunek zapisany przy zadaniu (`--zapisz`) po jego zamknięciu (`--zamknij`) kalibruje
@@ -194,6 +196,20 @@ claude plugin test .
 ```
 
 ## Zmiany
+
+- **0.20.0** — szacunki i metryki w tokenach i kontekście, nie w USD ani liniach kodu.
+  - Nowy plik `~/.claude/pawers/agenci-RRRR-MM.jsonl`: linia na turę subagenta (typ, model, opis,
+    status, minuty, tokeny, `ctxMax`, `kroki`, USD, zadanie i sesja).
+  - Nowe pola w `log-RRRR-MM.jsonl`: `sesja`, `nazwa` sesji, `ctxMax` (szczyt kontekstu w turze),
+    `kroki`, `powiadomienie` (tura z komunikatu systemu, nie od człowieka) i `odstep` (artefakt
+    pomiaru: ponad 50 commitów albo 20000 linii w turze).
+  - `szacuj.mjs`: tokeny nowej pracy (wejście + zapis cache + wyjście, bez odczytów cache), wpisy sprzed
+    v2 pomijane z informacją; `--sesje` (kontekst sesji, tura z przekroczeniem 150 tys., agenci),
+    `--agenci` (ile pracy mieści się w agencie per typ i model), `--tok N` (szacunek w tokenach,
+    z `--zapisz`), `--zadanie`/`--zadania` z podziałem na orkiestratora i agentów, `--zamknij`
+    zapisuje faktyczne tokeny, a kalibracja liczy się na tokenach (USD tylko awaryjnie). Linie kodu
+    zostały w osobnym, mało wiarygodnym bloku. `PAWERS_DIR` zmienia katalog z logami.
+  - Toasty z kosztem niosą nazwę sesji.
 
 - **0.19.1** — toast z kosztem mówi, której sesji dotyczy: „Sesja w <katalog>: …”.
 

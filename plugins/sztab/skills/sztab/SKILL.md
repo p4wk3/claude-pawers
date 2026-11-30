@@ -48,6 +48,10 @@ Podsesja:
 
 Nie zmieniaj modelu ani poziomu wysiłku w trakcie sesji i nie przełączaj konektorów — to kasuje cache.
 
+Sesje i agentów oceniaj po rozmiarze kontekstu (`ctx` na końcu tury, `ctxMax` w szczycie), nie po liczbie
+linii czy czasie. `szacuj.mjs --sesje` pokazuje, w której turze sesja przekroczyła 150 tys. — tam trzeba
+ją było podzielić albo przekazać dalej.
+
 ## 0b. Opus i kontrola kosztu
 
 **Opus.** Sesja główna zostaje na swoim modelu (domyślnie Sonnet) — nie przełączasz jej przez `/model`.
@@ -74,8 +78,9 @@ zgaduje: kończy raport linią `needs-opus: <powód>`, a Ty zamieniasz ją w pro
   przy planie, nie pytaj co krok.
 - Plan większego zadania kończysz szacunkiem (`/szacuj`). Po przyjęciu planu działasz w jego ramach
   bez pytań.
-- Gdy koszt zadania przekroczy szacunek o połowę (panel albo `szacuj.mjs --zadanie <id>`), zatrzymaj
-  się i powiedz jednym zdaniem: ile poszło, ile według Ciebie zostało i czy jechać dalej.
+- Gdy tokeny pracy zadania przekroczą szacunek o połowę (panel albo `szacuj.mjs --zadanie <id>`; USD
+  w nawiasie), zatrzymaj się i powiedz jednym zdaniem: ile poszło, ile według Ciebie zostało i czy
+  jechać dalej.
 
 ## 1. Zadanie
 
@@ -99,29 +104,43 @@ Każda praca ma zadanie w trackerze projektu (Linear, GitHub Issues, Jira — pa
   z `CLAUDE.md` (np. etykieta `MVP` w Linearze) dodawaj z `--mvp` i `--priorytet <1-4>` z trackera.
   Repo bez pliku albo bez celu — zaproponuj raz `/pawers-setup`.
 
-## 1a. Szacowanie pracy — w tokenach, nie w czasie
+## 1a. Szacowanie pracy — w tokenach i kontekście, nie w czasie
 
-Pracy **nie szacujesz w godzinach, dniach ani tygodniach**. Miarą jest koszt: USD według cennika API,
-tokeny i liczba promptów — z prawdziwych danych, nie z wyczucia.
+Pracy **nie szacujesz w godzinach, dniach ani tygodniach**. Miarą są tokeny nowej pracy i rozmiar
+kontekstu, z prawdziwych danych, nie z wyczucia. USD (cennik API) jest drugorzędne, linie kodu najmniej
+ważne. Cel: dzielić zadania między główną sesję, podsesje i agentów tak, by żadna nie zjadała kontekstu.
 
-- Mod Sztabu dopisuje każdy prompt głównej sesji, we wszystkich projektach, do globalnego logu
-  `~/.claude/pawers/log-RRRR-MM.jsonl`: początek promptu, przyrost kosztu sesji (z subagentami),
-  tokeny, czas, a z gita pliki, `+`/`−` linii i commity tej tury.
-- Szacunek liczy skrypt `szacuj.mjs` obok tego pliku:
+- **Co jest w logach** (`~/.claude/pawers/`):
+  - `log-RRRR-MM.jsonl` — jedna linia na turę głównej sesji: id i nazwa sesji, tokeny (zwykłe wejście,
+    zapis i odczyt cache, wyjście), `ctx` (koniec tury) i `ctxMax` (szczyt), `kroki`, USD, a z gita
+    pliki, linie i commity. `powiadomienie` oznacza turę z komunikatu systemu, nie od człowieka,
+    `odstep` — artefakt pomiaru (ponad 50 commitów albo 20000 linii).
+  - `agenci-RRRR-MM.jsonl` — linia na turę subagenta: typ, model, opis, status, minuty, tokeny,
+    `ctxMax`, `kroki`, USD, id zadania i sesji. Agent może mieć kilka linii (grupuj po `agent`).
+- **Tokeny nowej pracy** = zwykłe wejście + zapis cache + wyjście. **Odczyty cache** tylko czytają ten sam
+  kontekst od nowa, więc nie są pracą (liczą się do kosztu, ale tanio). Wpisy sprzed v2 nie rozdzielają
+  cache — skrypt je pomija i mówi, ile.
+- Skrypt `szacuj.mjs` leży obok tego pliku:
   ```bash
-  node <katalog skilla>/szacuj.mjs                    # metryka: wszystkie projekty i każdy osobno
-  node <katalog skilla>/szacuj.mjs --linie 400        # zmiana o ~400 linii (dodane + usunięte)
-  node <katalog skilla>/szacuj.mjs --prompty 12       # ~12 promptów pracy
-  node <katalog skilla>/szacuj.mjs --projekt mnghub --linie 400   # tylko dane tego projektu
+  node <katalog skilla>/szacuj.mjs                  # metryka: tokeny pracy, mediana na prompt, kontekst
+  node <katalog skilla>/szacuj.mjs --sesje          # sesje: ctx pierwszy/ostatni/max, tura z ctx > 150 tys., agenci
+  node <katalog skilla>/szacuj.mjs --agenci         # ile pracy mieści się w agencie: per typ i model
+  node <katalog skilla>/szacuj.mjs --tok 800000     # szacunek w tokenach nowej pracy
+  node <katalog skilla>/szacuj.mjs --prompty 12     # ~12 promptów pracy (mniej ważne)
+  node <katalog skilla>/szacuj.mjs --linie 400      # ~400 linii zmiany (najmniej wiarygodne)
+  node <katalog skilla>/szacuj.mjs --projekt mnghub --dni 30   # filtr do projektu i okresu (też z --sesje, --agenci)
   ```
-- Planując zadanie, oceń jego rozmiar w liniach zmiany albo w promptach i podaj wynik skryptu:
-  `≈$3–4 · ~1 mln tok. · ~5 promptów (z 214 promptów w logu)`. Przy mało danych (kilkanaście wpisów)
-  powiedz to wprost. Pusty log — podaj rozmiar w liniach i promptach, bez kwot.
-- Każdy wpis logu dostaje id zadania: z promptu (`MNG-140 popraw listę`) albo jedynego zadania
-  „w toku” z `.claude/zadania.json`. Dlatego pilnuj stanów w pliku zadań (`zadanie.mjs`, sekcja 1)
-  i podawaj id w promptach do agentów — inaczej koszt nie trafi do zadania.
-- Szacunek zadania zapisuj przy nim (`--zapisz MNG-140`); faktyczny koszt: `szacuj.mjs --zadanie MNG-140`,
-  lista zadań z odchyleniem: `--zadania`.
+- Planując zadanie, oceń je w tokenach (z `--agenci`: ilu agentów i jakich, bo agent mieści typowo tyle
+  pracy, ile pokazuje mediana jego typu) i podaj: `~800 tys. tok. pracy · ~5 promptów · ≈$3–4 (z 214
+  promptów w logu)`. Przy mało danych (kilkanaście wpisów) powiedz to wprost. Pusty log — podaj rozmiar
+  w promptach i agentach, bez kwot. Linii używaj tylko, gdy nie umiesz ocenić inaczej.
+- Każdy wpis logu dostaje id zadania: z promptu (`MNG-140 popraw listę`) albo jedynego zadania „w toku”
+  z `.claude/zadania.json`. Dlatego pilnuj stanów w pliku zadań (`zadanie.mjs`, sekcja 1) i podawaj id
+  w promptach i opisach agentów — inaczej praca nie trafi do zadania.
+- Szacunek zadania zapisuj przy nim (`--tok 800000 --zapisz MNG-140`; `--linie`/`--prompty` też działają).
+  Faktyczne tokeny: `szacuj.mjs --zadanie MNG-140` (orkiestrator, agenci per typ, szczyt kontekstu,
+  USD obok), lista z odchyleniem: `--zadania`. Po domknięciu `--zamknij MNG-140` zapisuje faktyczne
+  tokeny; od 3 zamkniętych zadań z szacunkiem w tokenach nowe szacunki dostają linię „Po kalibracji”.
 - Dokładnie to robi `/szacuj` (skill `sztab:szacuj`) dla planowanej pracy. Przedstawiając **jakikolwiek**
   plan implementacji, kończysz go jedną propozycją: „Sprawdzić koszt względem metryk? (/szacuj)”.
   Proponujesz, nie uruchamiasz bez prośby.
