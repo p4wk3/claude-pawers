@@ -4,7 +4,8 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { AgentRow, CelSnap, CtxSnap, KosztZadania, ZadaniaSnap, ZadanieMvp } from '../types'
 import { avatarFor, bounce } from '../avatary/iso'
 import { OPISY, komendy } from './komendy'
-import { logTurnComplete, registerLog } from './log'
+import { costOf } from './cennik'
+import { kosztAgenta, logTurnComplete, policzAgenta, registerLog } from './log'
 import { registerRepo, repoDesktop, repoTerminal } from './repo'
 
 const PANE = 'sztab'
@@ -85,35 +86,6 @@ function celOf(z: PlikZadan): CelSnap | null {
 }
 
 const RUNNING = new Set(['pending', 'running', 'waiting'])
-
-// Cennik API w USD za milion tokenów: [wejście, wyjście, odczyt cache]. Zapis do cache = 1,25 × wejście.
-// Stan z 2026-10; nieznany model liczy się jak Sonnet.
-const PRICES: [RegExp, number, number, number][] = [
-  [/fable|mythos/, 10, 50, 0.25],
-  [/opus-5-5/, 4, 20, 0.2],
-  [/opus/, 5, 25, 0.5],
-  [/sonnet-5/, 2, 10, 0.2],
-  [/sonnet/, 3, 15, 0.3],
-  [/haiku-5/, 0.1, 0.5, 0.01],
-  [/haiku/, 1, 5, 0.1],
-]
-
-type Usage = {
-  input_tokens: number
-  output_tokens: number
-  cache_read_input_tokens: number
-  cache_creation_input_tokens: number
-  model?: string
-}
-
-function costOf(u: Usage, fallbackModel: string): number {
-  const id = (u.model ?? fallbackModel).toLowerCase()
-  const [, inp, out, read] = PRICES.find(([re]) => re.test(id)) ?? [/./, 2, 10, 0.2]
-  return (
-    (u.input_tokens * inp + u.cache_creation_input_tokens * inp * 1.25 + u.cache_read_input_tokens * read + u.output_tokens * out) /
-    1e6
-  )
-}
 
 function usd(n: number): string {
   return n < 0.01 ? '<$0.01' : `$${n.toFixed(2)}`
@@ -449,6 +421,8 @@ export const register: Register = on => {
   on('agent.spawn', async ($, e, next) => {
     const result = await next(e)
     if ('agentId' in result && result.agentId) {
+      // Liczą się agenci zlecani z pętli głównej, nie zagnieżdżeni.
+      if (e.agentId === undefined) await policzAgenta($)
       const t = await $.clock.now()
       const row: AgentRow = {
         id: result.agentId,
@@ -496,6 +470,7 @@ export const register: Register = on => {
       const answer = text ? (text.length > 300 ? `${text.slice(0, 300)}…` : text) : undefined
       const before = (await read($, agents)).find(r => r.id === e.agentId)
       const cost = u ? costOf(u, before?.model ?? '') : 0
+      await kosztAgenta($, cost)
       await update($, agents, rows =>
         rows.map(row =>
           row.id === e.agentId

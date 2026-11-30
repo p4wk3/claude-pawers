@@ -70,7 +70,9 @@ if (dni) {
 }
 if (projekt) wpisy = wpisy.filter(w => w.projekt === projekt)
 
-const tok = w => (w.tokWe ?? 0) + (w.tokWy ?? 0)
+// Wejście tury: od v2 `tokWe` to samo zwykłe wejście, cache jest osobno; starsze wpisy mają w `tokWe` całe wejście.
+const we = w => (w.v >= 2 ? (w.tokWe ?? 0) + (w.tokZapis ?? 0) + (w.tokOdczyt ?? 0) : (w.tokWe ?? 0))
+const tok = w => we(w) + (w.tokWy ?? 0)
 const lin = w => (w.plus ?? 0) + (w.minus ?? 0)
 
 function kwantyl(xs, q) {

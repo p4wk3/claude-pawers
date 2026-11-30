@@ -65,7 +65,7 @@ test('tura głównej sesji dopisuje linię do globalnego logu; tura subagenta ni
     isAborted: false,
     turnId: 't1',
     reason: 'answer',
-    usage: { input_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 900, output_tokens: 50, model: 'claude-opus-5-5' },
+    usage: { input_tokens: 100, cache_creation_input_tokens: 300, cache_read_input_tokens: 900, output_tokens: 50, model: 'claude-opus-5-5' },
   } as never)
   await settle()
   // Subagent nie pisze do logu.
@@ -95,8 +95,12 @@ test('tura głównej sesji dopisuje linię do globalnego logu; tura subagenta ni
     koniec: 'answer',
     min: 0,
     usd: 0.45,
-    tokWe: 1000,
+    v: 2,
+    tokWe: 100,
+    tokZapis: 300,
+    tokOdczyt: 900,
     tokWy: 50,
+    ctx: 1,
     model: 'claude-opus-5-5',
     pliki: 1,
     plus: 10,
@@ -150,4 +154,80 @@ test('nieczytelny istniejący log nie jest nadpisywany', async ($, on) => {
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as never)
   await settle()
   expect(writes.filter(p => p.includes('pawers'))).toEqual([])
+})
+
+// Wspólne mocki: sesja bez gita, log w pamięci.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function setupLog(on: any, ctxTokens = 182000) {
+  const files: Record<string, string> = {}
+  let n = 0
+  on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: '' } }) as never)
+  on('fs.read', ($: unknown, e: { path: string }) => {
+    const p = e.path.replace(/\\/g, '/')
+    if (p in files) return { value: files[p] } as never
+    throw new Error(`ENOENT ${e.path}`)
+  })
+  on('fs.exists', ($: unknown, e: { path: string }) => ({ value: e.path.replace(/\\/g, '/') in files }) as never)
+  on('fs.write', ($: unknown, e: { path: string; text: string }) => {
+    files[e.path.replace(/\\/g, '/')] = e.text
+    return { value: undefined } as never
+  })
+  on('env.get', ($: unknown, e: { name: string }) => ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\u' : undefined }) as never)
+  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: ctxTokens, window: 1000000, percent: 1 }, rateLimits: [], cost: { usd: 1 } } }) as never)
+  on('session.cwd', () => ({ value: 'C:/Users/u/projects/x' }) as never)
+  on('clock.now', () => ({ value: Date.UTC(2026, 10, 28, 9, 0) }) as never)
+  on('agent.spawn', () => ({ model: 'claude-sonnet-5-5', agentId: `a${++n}` }) as never)
+  on('turn.start', ($: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
+  on('turn.complete', ($: unknown, e: { answer: string }) => ({ text: e.answer }))
+  on('prompt.submit', ($: unknown, e: { text: string }) => ({ text: e.text }))
+  on('ui.open', () => ({ value: {} }) as never)
+  return () =>
+    (files['C:/Users/u/.claude/pawers/log-2026-11.jsonl'] ?? '')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function tura($: any, id: string) {
+  await $.turn.start({ text: 'x', turnId: id })
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: id, reason: 'answer' } as never)
+  await settle()
+}
+
+test('log: subagenci z pętli głównej liczą się raz, zagnieżdżeni nie; następny wpis zaczyna od zera', async ($, on) => {
+  const log = setupLog(on)
+  await $.agent.spawn({ prompt: 'x', description: 'A', subagentType: 'sztab:zwiadowca' } as never)
+  await $.agent.spawn({ prompt: 'x', description: 'B', subagentType: 'sztab:zwiadowca' } as never)
+  await $.agent.spawn({ prompt: 'x', description: 'C', subagentType: 'sztab:zwiadowca', agentId: 'a1' } as never)
+  // Sonnet 5: 1 mln wejścia po $2 = $2.
+  await $.turn.complete({
+    answer: 'ok',
+    durationMs: 1,
+    isAborted: false,
+    turnId: 'ta',
+    agentId: 'a1',
+    reason: 'answer',
+    usage: { input_tokens: 1000000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 0, model: 'claude-sonnet-5-5' },
+  } as never)
+  await tura($, 't1')
+  await tura($, 't2')
+  const [pierwszy, drugi] = log()
+  expect(pierwszy.agenci).toBe(2)
+  expect(pierwszy.agenciUsd).toBe(2)
+  expect(pierwszy.ctx).toBe(182000)
+  expect(drugi.agenci).toBeUndefined()
+  expect(drugi.agenciUsd).toBeUndefined()
+})
+
+test('log: tura po zaplanowanym prompcie ma zaplanowana, po zwykłym nie', async ($, on) => {
+  const log = setupLog(on)
+  await $.prompt.submit({ text: 'cron', origin: { kind: 'scheduled-trigger' } } as never)
+  await tura($, 't1')
+  await $.prompt.submit({ text: 'ja', origin: { kind: 'composer' } } as never)
+  await tura($, 't2')
+  const [a, b] = log()
+  expect(a.zaplanowana).toBe(true)
+  expect(b.zaplanowana).toBeUndefined()
 })

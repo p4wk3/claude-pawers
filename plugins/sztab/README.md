@@ -192,6 +192,14 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.13.0** — log kosztu rozbity na składniki (`v: 2`: `tokWe` to zwykłe wejście, osobno `tokZapis`
+  i `tokOdczyt`, do tego `ctx`, `agenci`, `agenciUsd` i `zaplanowana`; stare wpisy czyta `szacuj.mjs`
+  jak dotąd). Po udanym `git commit` i `git push` głównej sesji wtyczka pokazuje na ok. 20 s toast
+  z kosztem sesji (USD i zł), udziałem zapisu, odczytu i wyjścia oraz rozmiarem kontekstu; przy
+  kontekście ponad 150 tys. tokenów albo pushu po commicie dodaje „Zacznij nową sesję (/clear) albo
+  /handoff”. Toast nie trafia do modelu. Dwa nowe klucze `.claude/sztab.json`: `{ "przypomnienia": false }`
+  wyłącza toast, `{ "kursPln": 3.7 }` ustawia kurs dolara (domyślnie 3,7).
+
 - **0.12.0** — recenzent opcjonalny: bramka przeglądu przed `main` domyślnie wyłączona (włącza ją
   `{ "bramka": { "main": true } }`), skill nie każe już odpalać recenzenta przy każdej zmianie ani
   Opusa „przy ryzyku”. Orkiestrator przegląda diff sam, a recenzenta proponuje tylko przed PR-em

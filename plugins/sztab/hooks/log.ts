@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, TurnCompleteInput } from 'claude-code'
 
 import type { WpisLogu } from '../types'
+import { skladniki } from './cennik'
 
 // Globalny, międzyprojektowy log promptów: jedna linia JSON na turę głównej sesji.
 // Z niego skill liczy szacunki pracy w tokenach i USD (skills/sztab/szacuj.mjs) zamiast godzin.
@@ -19,6 +20,25 @@ const start = atom({ plugin: 'sztab', key: 'logStart' } as const, null)
 // Koszt sesji przy ostatnim wpisie. Workflow i agenci w tle wydają też między turami: liczymy od
 // ostatniego wpisu, nie od startu tury, żeby nic nie przepadło (trafia do następnego promptu).
 const ostatniUsd = atom({ plugin: 'sztab', key: 'logUsd' } as const, null)
+// Subagenci z pętli głównej od ostatniego wpisu: liczba i szacunek kosztu (jak `ostatniUsd`, liczone od wpisu do wpisu).
+const logAgenci = atom({ plugin: 'sztab', key: 'logAgenci' } as const, { liczba: 0, usd: 0 })
+// Zaplanowany prompt czeka na swoją turę (prompt.submit i session.receive niosą origin, turn.start nie).
+const logOrigin = atom({ plugin: 'sztab', key: 'logOrigin' } as const, false)
+// Koszt pętli głównej w sesji po składnikach; czyta je przypomnienie (hooks/przypomnienie.ts).
+const sesjaSkl = atom({ plugin: 'sztab', key: 'sesjaSkl' } as const, { we: 0, zapis: 0, odczyt: 0, wy: 0 })
+
+export async function policzAgenta($: EngineInterface): Promise<void> {
+  await update($, logAgenci, a => ({ ...a, liczba: a.liczba + 1 }))
+}
+
+export async function kosztAgenta($: EngineInterface, usd: number): Promise<void> {
+  await update($, logAgenci, a => ({ ...a, usd: a.usd + usd }))
+}
+
+// Wołane z hooków prompt.submit (repo.tsx ma jedyny bez matchera) i session.receive.
+export async function zapamietajOrigin($: EngineInterface, kind: string | undefined): Promise<void> {
+  if (kind === 'scheduled-trigger') await update($, logOrigin, () => true)
+}
 
 async function git($: EngineInterface, argv: string[]): Promise<string | null> {
   try {
@@ -85,6 +105,14 @@ function krotko(text: string): string {
 async function kosztSesji($: EngineInterface): Promise<number | undefined> {
   try {
     return (await $.session.usage()).cost?.usd
+  } catch {
+    return undefined
+  }
+}
+
+async function kontekstSesji($: EngineInterface): Promise<number | undefined> {
+  try {
+    return (await $.session.usage()).context?.tokens
   } catch {
     return undefined
   }
@@ -171,8 +199,16 @@ export const registerLog: Register = on => {
     const base = head?.trim() || undefined
     const stan = base ? await stanRepo($, base) : undefined
     const ids = [...new Set([...e.text.matchAll(ID_RE)].map(m => m[1]!))].slice(0, 5)
-    await update($, start, () => ({ turnId: e.turnId, prompt: krotko(e.text), t, usd, base, stan, ids }))
+    const zaplanowana = await read($, logOrigin)
+    if (zaplanowana) await update($, logOrigin, () => false)
+    await update($, start, () => ({ turnId: e.turnId, prompt: krotko(e.text), t, usd, base, stan, ids, zaplanowana }))
     return result
+  }).catch(($, e, next) => next(e))
+
+  // Zapas dla zadań, które omijają prompt.submit.
+  on('session.receive', async ($, e, next) => {
+    await zapamietajOrigin($, e.origin.kind)
+    return next(e)
   }).catch(($, e, next) => next(e))
 }
 
@@ -182,8 +218,12 @@ export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput):
   const s = await read($, start)
   if (!s || s.turnId !== e.turnId) return
   await update($, start, () => null)
+  if (e.usage) {
+    const skl = skladniki(e.usage, '')
+    await update($, sesjaSkl, a => ({ we: a.we + skl.we, zapis: a.zapis + skl.zapis, odczyt: a.odczyt + skl.odczyt, wy: a.wy + skl.wy }))
+  }
   void (async () => {
-    const [t, usd, repo] = await Promise.all([$.clock.now(), kosztSesji($), katalogRepo($)])
+    const [t, usd, repo, ctx] = await Promise.all([$.clock.now(), kosztSesji($), katalogRepo($), kontekstSesji($)])
     const u = e.usage
     const wpis: WpisLogu = {
       t: new Date(s.t).toISOString(),
@@ -198,10 +238,22 @@ export async function logTurnComplete($: EngineInterface, e: TurnCompleteInput):
     if (usd !== undefined && od !== undefined) wpis.usd = Math.round((usd >= od ? usd - od : usd) * 10000) / 10000
     if (usd !== undefined) await update($, ostatniUsd, () => usd)
     if (u) {
-      wpis.tokWe = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens
+      wpis.v = 2
+      wpis.tokWe = u.input_tokens
+      wpis.tokZapis = u.cache_creation_input_tokens
+      wpis.tokOdczyt = u.cache_read_input_tokens
       wpis.tokWy = u.output_tokens
       wpis.model = u.model
     }
+    if (ctx !== undefined) wpis.ctx = ctx
+    // Agenci od poprzedniego wpisu (też ci, którzy skończyli między turami); zerujemy po odczycie.
+    const ag = await read($, logAgenci)
+    if (ag.liczba > 0) {
+      await update($, logAgenci, () => ({ liczba: 0, usd: 0 }))
+      wpis.agenci = ag.liczba
+      wpis.agenciUsd = Math.round(ag.usd * 10000) / 10000
+    }
+    if (s.zaplanowana) wpis.zaplanowana = true
     if (s.base && s.stan) {
       const po = await stanRepo($, s.base)
       if (po) Object.assign(wpis, roznica(s.stan, po))

@@ -2,6 +2,8 @@ import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register } from 'claude-code'
 
 import type { RepoCommit, RepoSnap, Werdykt } from '../types'
+import { zapamietajOrigin } from './log'
+import { przypomnij } from './przypomnienie'
 
 // Sekcja „Repo” panelu (jak Source Control w VS Code), werdykty recenzenta i bramka
 // na merge/push do main oraz wdrożenia.
@@ -658,6 +660,13 @@ function stagingGit(w: string[]): 'add' | 'commit' | undefined {
   return (sub === 'add' || sub === 'commit') && !w.includes('--amend') ? sub : undefined
 }
 
+// Commity i pushe w poleceniu (też w łańcuchu `cd x && git commit && git push`), z tego samego rozbioru co bramka;
+// `git commit --amend` też się liczy. `push` wygrywa z `commit`.
+export function gitZapis(cmd: string, ps: boolean): 'commit' | 'push' | undefined {
+  const sub = lex(cmd, ps).segs.map(s => plainGit(s.words)?.[0])
+  return sub.includes('push') ? 'push' : sub.includes('commit') ? 'commit' : undefined
+}
+
 // Kawałek z git push/merge albo gh pr merge: ten, który bramka sprawdza.
 function isGateSeg(w: string[]): boolean {
   const head = headIndex(w)
@@ -1123,6 +1132,7 @@ export function registerRepo(on: Parameters<Register>[0]): void {
   // Ostatni prompt właściciela: zgoda na jedno polecenie bez przeglądu albo jedno wdrożenie,
   // tylko gdy prompt zaczyna się od tej frazy.
   on('prompt.submit', async ($, e, next) => {
+    await zapamietajOrigin($, e.origin?.kind)
     if (HUMAN.has(e.origin?.kind)) {
       await update($, zgoda, () => ({
         bezPrzegladu: CONSENT_NO_REVIEW.test(e.text),
@@ -1147,7 +1157,17 @@ export function registerRepo(on: Parameters<Register>[0]): void {
     const c = commandOf(e)
     if (c === undefined) return next(e)
     const deny = await judge($, c.cmd, c.ps, e.agentId)
-    return deny ? { deny } : next(e)
+    if (deny) return { deny }
+    const r = await next(e)
+    // Przypomnienie o koszcie: tylko po udanym poleceniu głównej sesji, bez czekania i bez wpływu na wynik.
+    try {
+      const x = r as { deny?: string; isError?: boolean; result?: { interrupted?: boolean } }
+      const z = x.deny === undefined && !x.isError && !x.result?.interrupted && e.agentId === undefined ? gitZapis(c.cmd, c.ps) : undefined
+      if (z) void przypomnij($, z, lex(c.cmd, c.ps).segs.some(s => plainGit(s.words)?.[0] === 'commit'))
+    } catch {
+      // przypomnienie nie może zmienić wyniku polecenia
+    }
+    return r
   }).catch(($, e, next) => {
     if (next.called) return next(e)
     const c = commandOf(e)

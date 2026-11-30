@@ -104,6 +104,14 @@ declare module 'claude-code' {
       logStart: LogStart | null
       // Koszt sesji (USD) przy ostatnim wpisie logu; null = jeszcze żadnego.
       logUsd: number | null
+      // Subagenci zlecani z pętli głównej od ostatniego wpisu logu i ich szacunkowy koszt (USD).
+      logAgenci: { liczba: number; usd: number }
+      // Czy najbliższa tura wynika z zaplanowanego zadania (prompt.submit / session.receive).
+      logOrigin: boolean
+      // Przypomnienie przy commicie/pushu: czas i koszt sesji przy ostatnim, czy był commit w tej sesji.
+      przyp: { t: number; usd: number; commit: boolean }
+      // Koszt pętli głównej w tej sesji (USD) po składnikach, do udziałów w przypomnieniu.
+      sesjaSkl: { we: number; zapis: number; odczyt: number; wy: number }
       agentCwd: Record<string, string>
       // Id przebiegów workflow, dla których panel już otwarto (ostatnie 20).
       workflowRuns: string[]
@@ -121,9 +129,21 @@ export type WpisLogu = {
   min: number
   // Przyrost kosztu sesji w tej turze (z subagentami), USD według cennika API.
   usd?: number
-  // Tokeny samej pętli głównej: wejście z cache i wyjście.
+  // Wersja formatu: 2 = wejście rozbite na `tokWe`, `tokZapis`, `tokOdczyt`. Wpisy bez `v` mają w `tokWe`
+  // całe wejście (zwykłe + cache).
+  v?: 2
+  // Tokeny samej pętli głównej. Od v2 `tokWe` to zwykłe wejście bez cache.
   tokWe?: number
+  tokZapis?: number
+  tokOdczyt?: number
   tokWy?: number
+  // Rozmiar kontekstu (tokeny) na końcu tury.
+  ctx?: number
+  // Subagenci zlecani z pętli głównej od poprzedniego wpisu i ich szacunkowy koszt (USD, cennik API).
+  agenci?: number
+  agenciUsd?: number
+  // Tura z zaplanowanego zadania (harmonogram, /loop), nie z promptu właściciela.
+  zaplanowana?: true
   model?: string
   // Zmiana w repo w tej turze, względem HEAD z jej początku (z nieśledzonymi plikami).
   pliki?: number
@@ -141,6 +161,7 @@ export type LogStart = {
   prompt: string
   t: number
   usd?: number
+  zaplanowana?: boolean
   base?: string
   stan?: Record<string, [number, number]>
   // Id zadań (MNG-140) wypisane w pełnym prompcie.
