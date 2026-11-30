@@ -20,3 +20,8 @@ Tags: claude-in-chrome, playwright, browser-automation, testing · verified: 202
 Symptom: binaries (e.g. WebP 250–900 KB) corrupt, only `"truncated": true`.
 Fix: check `truncated`; fetch binaries locally, not through it.
 Tags: mcp, designsync, claude-code · verified: 2026-11
+
+## ag-5 — Subagent `isolation: "worktree"` is a worktree of the session's repo, not of another repo
+Symptom: agent working on a different repository reports `BLOCKED`: its worktree has no such plugin/files; its own `git worktree add` against the other repo is refused.
+Fix: create the worktree yourself (`git -C <other repo> worktree add -b <branch> <path> main`), start the agent WITHOUT `isolation` and give it the absolute path in the brief ("work only there, do not create worktrees"); remove worktree and merged branch afterwards.
+Tags: claude-code, subagents, git, worktrees · verified: 2026-11

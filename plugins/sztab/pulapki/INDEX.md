@@ -6,6 +6,7 @@ ag-1 | agenci-narzedzia.md | claude-code, subagents, git, worktrees | Worktree s
 ag-2 | agenci-narzedzia.md | browser-automation, chrome, playwright, testing | Background tab throttles timers in browser tests
 ag-3 | agenci-narzedzia.md | claude-in-chrome, playwright, browser-automation, testing | Claude in Chrome loses typed text and clicks on local dev apps
 ag-4 | agenci-narzedzia.md | mcp, designsync, claude-code | DesignSync get_file truncates at ~192 KB silently
+ag-5 | agenci-narzedzia.md | claude-code, subagents, git, worktrees | Subagent worktree isolation covers only the session's repo, not another repo
 web-1 | caddy-dns-tls.md | caddy, dns, tls, deployment | Caddy auto-HTTPS: DNS before site block; moving live domain hits old server
 web-2 | caddy-dns-tls.md | cloudflare, caddy, traefik, tls, dns | Cloudflare proxy (orange cloud) blocks ACME
 web-3 | caddy-dns-tls.md | caddy, config-editing | Loose pattern edit corrupts Caddyfile
