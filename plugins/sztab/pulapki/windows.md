@@ -34,3 +34,9 @@ Symptom: entry exists in HKCU\…\Run but never starts.
 Cause: Task Manager disabled it (`01…` in Explorer\StartupApproved\Run); only `02…` starts.
 Fix: set `02 00…` or re-enable in Task Manager; verify event 9707 in Shell-Core/Operational.
 Tags: windows, registry, startup, powershell · verified: 2026-11
+
+## win-7 — Next.js 16 `next dev` in a git worktree: `Could not find the Next.js package`
+Symptom: Turbopack cannot resolve `next` when the worktree's `node_modules` are junctions to the main checkout.
+Cause: Turbopack refuses paths outside its root and requires `turbopack.root` and `outputFileTracingRoot` to be equal.
+Fix: run the app from a scratch copy with both set to a common parent of worktree and checkout (or install dependencies inside the worktree); vitest is not affected.
+Tags: windows, nextjs, turbopack, worktrees, junctions · verified: 2026-12

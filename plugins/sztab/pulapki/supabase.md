@@ -57,5 +57,11 @@ Tags: supabase, backup-restore, ipv6 · verified: 2026-09
 ## sb-10 — Windows reserves port ranges used by `supabase start`
 Symptom: `bind: An attempt was made to access a socket in a way forbidden by its access permissions`.
 Cause: Hyper-V excluded ranges (e.g. 54132–54335, also 3000).
-Fix: `netsh interface ipv4 show excludedportrange protocol=tcp`; move ports in config.toml/.env locally, do not commit.
+Fix: `netsh interface ipv4 show excludedportrange protocol=tcp`; move ports in config.toml/.env locally, do not commit. If only one already-running port is excluded (e.g. the API gateway), a throwaway TCP proxy container on a free port reaches it without reconfiguring the stack.
 Tags: supabase, windows, local-dev, nextjs · verified: 2026-11
+
+## sb-11 — Test cleanup with hundreds of ids in one `.in()` fails silently
+Symptom: later test runs fail with unrelated errors (e.g. "already assigned" unique violations); the `afterAll` cleanup threw nothing.
+Cause: the PostgREST filter travels in the URL; hundreds of UUIDs exceed the URL length limit, the delete errors and nobody checks it.
+Fix: delete in chunks (~50 ids per `.in()`), assert `error` is null, and sweep leftovers once by a name prefix.
+Tags: supabase, postgrest, testing, vitest · verified: 2026-12

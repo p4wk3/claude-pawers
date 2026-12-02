@@ -25,3 +25,9 @@ Tags: mcp, designsync, claude-code · verified: 2026-11
 Symptom: agent working on a different repository reports `BLOCKED`: its worktree has no such plugin/files; its own `git worktree add` against the other repo is refused.
 Fix: create the worktree yourself (`git -C <other repo> worktree add -b <branch> <path> main`), start the agent WITHOUT `isolation` and give it the absolute path in the brief ("work only there, do not create worktrees"); remove worktree and merged branch afterwards.
 Tags: claude-code, subagents, git, worktrees · verified: 2026-11
+
+## ag-6 — `prettier` CLI silently skips paths containing `(app)` or `[id]`
+Symptom: `prettier --check "src/app/(app)/x.tsx"` prints "No files matching the pattern" and exits without checking anything.
+Cause: parentheses and brackets are parsed as glob syntax.
+Fix: use the Node API (`prettier.check(source, {filepath})`) or run it through lint-staged; an empty run is not proof the file is formatted.
+Tags: prettier, nextjs, formatting · verified: 2026-12

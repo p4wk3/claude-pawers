@@ -7,6 +7,7 @@ ag-2 | agenci-narzedzia.md | browser-automation, chrome, playwright, testing | B
 ag-3 | agenci-narzedzia.md | claude-in-chrome, playwright, browser-automation, testing | Claude in Chrome loses typed text and clicks on local dev apps
 ag-4 | agenci-narzedzia.md | mcp, designsync, claude-code | DesignSync get_file truncates at ~192 KB silently
 ag-5 | agenci-narzedzia.md | claude-code, subagents, git, worktrees | Subagent worktree isolation covers only the session's repo, not another repo
+ag-6 | agenci-narzedzia.md | prettier, nextjs, formatting | `prettier` CLI silently skips paths containing `(app)` or `[id]`
 web-1 | caddy-dns-tls.md | caddy, dns, tls, deployment | Caddy auto-HTTPS: DNS before site block; moving live domain hits old server
 web-2 | caddy-dns-tls.md | cloudflare, caddy, traefik, tls, dns | Cloudflare proxy (orange cloud) blocks ACME
 web-3 | caddy-dns-tls.md | caddy, config-editing | Loose pattern edit corrupts Caddyfile
@@ -35,6 +36,7 @@ sb-7 | supabase.md | supabase, storage, backup-restore | Storage file mode: hand
 sb-8 | supabase.md | supabase, health-checks, backup-restore | Gateway /health says ok before backend is up
 sb-9 | supabase.md | supabase, backup-restore, ipv6 | Dumping Supabase Cloud: IPv6-only DB host, storage list is one level deep
 sb-10 | supabase.md | supabase, windows, local-dev, nextjs | Windows reserves port ranges used by `supabase start`
+sb-11 | supabase.md | supabase, postgrest, testing, vitest | Test cleanup with hundreds of ids in one `.in()` fails silently
 vd-1 | wideo.md | davinci-resolve, video, python, scripting | Resolve scripting API traps
 win-1 | windows.md | windows, git-bash, ssh, shell | Git Bash rewrites Unix-looking arguments
 win-2 | windows.md | windows, wsl, docker, supabase | Docker in WSL2: distro sleeps, stack restarts
@@ -42,3 +44,4 @@ win-3 | windows.md | windows, git, line-endings, deployment, go | `git archive` 
 win-4 | windows.md | windows, line-endings, python, claude-code | Agent edits and Python rewrite files with CRLF
 win-5 | windows.md | windows, ssh, tailscale | Git Bash ssh ignores Windows OpenSSH agent; hung Tailscale looks like outage
 win-6 | windows.md | windows, registry, startup, powershell | Startup app does not launch: StartupApproved value starts with 01
+win-7 | windows.md | windows, nextjs, turbopack, worktrees, junctions | Next.js 16 `next dev` in a git worktree: `Could not find the Next.js package`
