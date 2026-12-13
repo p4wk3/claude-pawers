@@ -197,6 +197,11 @@ claude plugin test .
 
 ## Zmiany
 
+- **0.20.1** — bramka wdrożeń przyjmuje „wdrażaj” także w podsesji aplikacji desktopowej, która
+  dokleja na początek każdej wiadomości właściciela notatkę `<system-reminder>` („Linked sessions
+  now”). Zdejmowane są tylko takie notatki z początku, do ostatniego zamknięcia; zgodę nadal dają
+  wyłącznie wiadomości człowieka (`composer`, `bridge`, `slack-ping`), nie innej sesji ani narzędzia.
+
 - **0.20.0** — szacunki i metryki w tokenach i kontekście, nie w USD ani liniach kodu.
   - Nowy plik `~/.claude/pawers/agenci-RRRR-MM.jsonl`: linia na turę subagenta (typ, model, opis,
     status, minuty, tokeny, `ctxMax`, `kroki`, USD, zadanie i sesja).

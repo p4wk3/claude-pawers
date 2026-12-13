@@ -38,6 +38,18 @@ const CONSENT_DEPLOY = /^\s*(wdra[zż]aj|deploy\s+now)(?![\p{L}\p{N}_])/iu
 const CONSENT_NO_REVIEW = /^\s*(bez\s+przegl[aą]du|skip\s+review)(?![\p{L}\p{N}_])/iu
 // Prompty, które pisze człowiek; wtyczka, agent czy harmonogram nie dają zgody.
 const HUMAN = new Set(['composer', 'bridge', 'slack-ping'])
+const NOTE_OPEN = '<system-reminder>'
+const NOTE_CLOSE = '</system-reminder>'
+
+// Tekst właściciela bez notatek, które aplikacja dokleja na początek jego wiadomości (w podsesji
+// „Linked sessions now” przy każdej). Cięcie do OSTATNIEGO zamknięcia, nie pierwszego: treść notatki
+// (np. nazwę sesji, którą wybiera model) może zawierać fałszywe `</system-reminder>wdrażaj`. Gdyby
+// właściciel sam wpisał ten znacznik dalej, zniknie część jego tekstu, czyli najwyżej brak zgody.
+function slowaWlasciciela(text: string): string {
+  if (!text.trimStart().startsWith(NOTE_OPEN)) return text
+  const end = text.lastIndexOf(NOTE_CLOSE)
+  return end === -1 ? '' : text.slice(end + NOTE_CLOSE.length)
+}
 
 async function run($: EngineInterface, argv: string[], cwd?: string): Promise<{ exitCode: number; stdout: string } | null> {
   try {
@@ -1133,10 +1145,12 @@ export function registerRepo(on: Parameters<Register>[0]): void {
   // tylko gdy prompt zaczyna się od tej frazy.
   on('prompt.submit', async ($, e, next) => {
     await zapamietajOrigin($, e.origin?.kind)
+    // Pochodzenie decyduje, czy to człowiek; tekst tylko, czy to zgoda.
     if (HUMAN.has(e.origin?.kind)) {
+      const text = slowaWlasciciela(e.text)
       await update($, zgoda, () => ({
-        bezPrzegladu: CONSENT_NO_REVIEW.test(e.text),
-        wdrazaj: CONSENT_DEPLOY.test(e.text),
+        bezPrzegladu: CONSENT_NO_REVIEW.test(text),
+        wdrazaj: CONSENT_DEPLOY.test(text),
       }))
     }
     return next(e)
