@@ -45,3 +45,4 @@ win-4 | windows.md | windows, line-endings, python, claude-code | Agent edits an
 win-5 | windows.md | windows, ssh, tailscale | Git Bash ssh ignores Windows OpenSSH agent; hung Tailscale looks like outage
 win-6 | windows.md | windows, registry, startup, powershell | Startup app does not launch: StartupApproved value starts with 01
 win-7 | windows.md | windows, nextjs, turbopack, worktrees, junctions | Next.js 16 `next dev` in a git worktree: `Could not find the Next.js package`
+bl-1 | blender.md | blender, bpy, bvh, mesh, python | `BVHTree.overlap` finds real triangle intersections; face tags survive triangulate and join

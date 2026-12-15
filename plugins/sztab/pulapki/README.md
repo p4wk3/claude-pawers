@@ -9,7 +9,7 @@ Windows) i nie wychodzi do żadnej zewnętrznej usługi.
 
 - `INDEX.md` — jedna linia na wpis: `id | plik | tagi | tytuł`. Orkiestrator grepuje go po technologii.
 - `<temat>.md` — wpisy jednego tematu (supabase, windows, caddy-dns-tls, docker-ci, rust-cargo,
-  agenci-narzedzia, linux-serwery, wideo). Plik powyżej ok. 150 linii dzielimy na podtematy.
+  agenci-narzedzia, linux-serwery, wideo, blender). Plik powyżej ok. 150 linii dzielimy na podtematy.
 
 ## Format wpisu (po angielsku, najwyżej 6 linii)
 
