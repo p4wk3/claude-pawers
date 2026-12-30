@@ -36,6 +36,14 @@ const DEPLOY_WF = /deploy|wdroz/i
 // Zgoda tylko wtedy, gdy prompt od niej się zaczyna: „nie wdrażaj jeszcze” zgodą nie jest.
 const CONSENT_DEPLOY = /^\s*(wdra[zż]aj|deploy\s+now)(?![\p{L}\p{N}_])/iu
 const CONSENT_NO_REVIEW = /^\s*(bez\s+przegl[aą]du|skip\s+review)(?![\p{L}\p{N}_])/iu
+// Aplikacja dokleja notatki (raporty podsesji, zmiany plików) przed treścią właściciela, w tym samym prompcie.
+// Liczy się tylko to, co stoi po OSTATNIM zamknięciu notatki, więc cytat z podsesji w środku notatki zgody nie da.
+const NOTE_CLOSE = '</system-reminder>'
+const ownText = (text: string) => {
+  if (!/^\s*<system-reminder>/.test(text)) return text
+  const end = text.lastIndexOf(NOTE_CLOSE)
+  return end < 0 ? '' : text.slice(end + NOTE_CLOSE.length)
+}
 // Prompty, które pisze człowiek; wtyczka, agent czy harmonogram nie dają zgody.
 const HUMAN = new Set(['composer', 'bridge', 'slack-ping'])
 
@@ -1135,8 +1143,8 @@ export function registerRepo(on: Parameters<Register>[0]): void {
     await zapamietajOrigin($, e.origin?.kind)
     if (HUMAN.has(e.origin?.kind)) {
       await update($, zgoda, () => ({
-        bezPrzegladu: CONSENT_NO_REVIEW.test(e.text),
-        wdrazaj: CONSENT_DEPLOY.test(e.text),
+        bezPrzegladu: CONSENT_NO_REVIEW.test(ownText(e.text)),
+        wdrazaj: CONSENT_DEPLOY.test(ownText(e.text)),
       }))
     }
     return next(e)
